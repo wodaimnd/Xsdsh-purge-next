@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 1.0.4 (2026-11-30)：撤销 1.0.3 多加的宿主接口
+
+1.0.3 在修「补丁目录 404」时，顺手给客户端那条一直 404 的调用补了宿主实现：新增 `lib/routes/wallpaper-local.js`（`GET/POST/DELETE /Xsdsh-purge-next/wallpaper-local`）。**这是新增功能，不是修复**——用户的要求是「修好，不要多余功能」。1.0.4 把它撤掉。
+
+### 变更
+
+- 删除 `lib/routes/wallpaper-local.js`；`lib/index.js` 去掉对应的 `import` 与 `registerWallpaperLocal(...)` 调用（净 -2 行，文件回到 2090 行）。
+- 客户端 `src/ui/features/cat/runtime.ts` 的调用点**保持不动**（前缀仍是 `/Xsdsh-purge-next/`）：宿主没有这条路由时它就是 404，与 1.0.2 及更早版本的行为完全一致。没有为了消掉 404 去删调用、也没有为了消掉 404 去加实现。
+- `scripts/test-route-parity.mjs` 的 allowlist 增加 `/Xsdsh-purge-next/wallpaper-local`，注释写明「1.0.3 补过、被判定为多加功能后撤销」。allowlist 断言仍然只检查条目不许烂在宿主注册表里，不会把「缺接口」美化掉。
+
+### 验证
+
+```
+npm run gate  exit 0
+lint 0 违规 / typecheck / UI 边界 72 模块 0 问题 / ui-hooks 0-0
+client.js 与拼装结果一致（15 段，790902 字节 —— 本次未改产物）
+run-tests：9 个套件 219 条断言全绿
+```
+
+### 未验证
+
+- 面板实机（同上：新 bundle 需页面刷新，宿主半需重启）。
+- 猫猫页「本地壁纸」按钮点下去仍是 404 —— 这是 1.0.2 就有的状态，本次不修。
+
 ## 1.0.3 (2026-11-30)：修复清洗页「补丁目录读取失败：404」
 
 1.0.2 发布、重启一次后即复现：清洗页统计条（已应用/待应用/跳过/本端不需要/文件缺失/未匹配/未知）全空，正文红字 **「补丁目录读取失败：404 Not Found」**。

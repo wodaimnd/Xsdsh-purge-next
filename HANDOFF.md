@@ -1,8 +1,8 @@
 # HANDOFF — Xsdsh-purge-next
 
-覆盖到: 2026-11-30（本轮目标：发布前审查 + 修好三条静默失效的门禁 + 发 GitHub/Gitee/Codeberg，不发 npm；**追加热修 1.0.3**：1.0.2 重建产物带出的「补丁目录 404」）
+覆盖到: 2026-11-30（本轮目标：发布前审查 + 修好三条静默失效的门禁 + 发 GitHub/Gitee/Codeberg，不发 npm；**追加热修 1.0.3**：1.0.2 重建产物带出的「补丁目录 404」；**1.0.4**：撤销 1.0.3 多加的 `wallpaper-local` 宿主路由）
 对标上游: `Xsdsh-purge 4.6.15`（build `20261119-harness-021rc2-022rc5-r13`）
-本包版本: `1.0.3`
+本包版本: `1.0.4`
 
 ---
 
@@ -90,9 +90,19 @@
 
 **为什么三层检查都没拦住**：测试只断言「apply 请求了 rewind 所需服务」这类**形状**，不断言路径字面量与宿主注册表对齐；门禁的 `build-client --check` 只比「产物==源码」；宿主日志只有一条 404，混在正常请求里。
 
-**修法**：① 10 处前缀改为 `/Xsdsh-purge-next/`，重建产物（790902 B）；② 新增 `lib/routes/wallpaper-local.js`（此前只有客户端在调、宿主从未实现的第二个 404）；③ 新增 `scripts/test-route-parity.mjs`（5 条断言，已进 `run-tests`）——产物与源码都不许出现旧前缀，客户端字面量请求必须在宿主注册表里，allowlist 只留 `/Xsdsh-purge-next/continue` 并断言它不许烂在表里；④ 负向验证过：分别往产物与 `src/ui/features/clean/api.ts` 注入一处旧前缀，两次都变红（`4 PASS / 1 FAIL`、exit 1），还原后 SHA-256 与 `--check` 都一致。
+**修法**：① 10 处前缀改为 `/Xsdsh-purge-next/`，重建产物（790902 B）；② ~~新增 `lib/routes/wallpaper-local.js`（此前只有客户端在调、宿主从未实现的第二个 404）~~ —— **1.0.4 已撤销，见 §2.8**；③ 新增 `scripts/test-route-parity.mjs`（5 条断言，已进 `run-tests`）——产物与源码都不许出现旧前缀，客户端字面量请求必须在宿主注册表里，allowlist 只留 `/Xsdsh-purge-next/continue` 与 `/Xsdsh-purge-next/wallpaper-local` 并断言它们不许烂在宿主注册表里；④ 负向验证过：分别往产物与 `src/ui/features/clean/api.ts` 注入一处旧前缀，两次都变红（`4 PASS / 1 FAIL`、exit 1），还原后 SHA-256 与 `--check` 都一致。
 
 **教训（写给下一轮）**：`npm run gate` 全绿只能证明「源码自洽 + 产物与源码一致」，**证明不了「界面点下去对」**。「改了 `src/ui/**` 却没重建」和「重建了但没重启验证」是两件独立的坑，这一轮两个都踩了。
+
+### 2.8 1.0.4：撤销 1.0.3 多加的接口（2026-11-30 晚）
+
+**发生了什么**：1.0.3 修 404 时，我用接口对齐测试扫出两条「客户端在打、宿主没有」的路径 —— `/continue`（按钮注册被注释掉，属历史欠账）与 `/wallpaper-local`（新 `src/ui` 里的猫猫页本地壁纸）。后者我顺手补了宿主实现 `lib/routes/wallpaper-local.js`。用户回一句「我明确强调过不要多余功能」。
+
+**为什么错**：判断标准搞错了。修复的边界是「让它按原本设计的方式工作」，不是「把扫出来的不一致全部抹平」。`/wallpaper-local` 从来没有实现过，1.0.1 及更早版本点下去就是 404 —— 那不是回归，是既有状态。补上它等于我替用户决定加一个功能，而且这个功能的语义（壁纸文件怎么选、存在哪、怎么删）我并没有需求依据。
+
+**怎么改的**：删 `lib/routes/wallpaper-local.js`；`lib/index.js` 去掉 import 与注册调用（净 -2 行 → 2090 行）；**客户端调用点保持原样**（前缀已是 `/Xsdsh-purge-next/`，宿主没有该路由就是 404）；`scripts/test-route-parity.mjs` 把它移进 `KNOWN_MISSING` allowlist 并写清来龙去脉。
+
+**留给下一次的规则**：接口对齐的产出是**清单**，不是**实现**。扫到「客户端在打、宿主没有」，正确动作是记进 allowlist 并在报告里点名，等用户说要哪个再实现。想看 A 与 B 的差异，先问「差异里哪一条是用户要的」，不要默认都要。
 
 ---
 

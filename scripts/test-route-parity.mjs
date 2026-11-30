@@ -34,6 +34,10 @@ const KNOWN_MISSING = new Set([
   // rewind 的「继续」按钮：lib/ui/rewind/95-install.js 里那段注册是注释掉的，
   // 70-rewind.js 仍留着调用点。按钮不出现，调用不会触发，1.0.x 一直如此。
   "/Xsdsh-purge-next/continue",
+  // 猫猫页的本地壁纸：1.0.3 曾给它补过宿主路由，被判定为「多加功能」后撤销。
+  // 客户端只有 src/ui/features/cat/runtime.ts 一处按需调用，宿主没有这条路由时
+  // 就是 404 —— 与 1.0.2 及更早版本行为一致，不新增能力。
+  "/Xsdsh-purge-next/wallpaper-local",
 ]);
 
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
