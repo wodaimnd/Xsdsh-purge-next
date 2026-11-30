@@ -8792,9 +8792,9 @@ function createCatRuntimeAdapter(deps) {
 			"prompts.reset": "已恢复默认，重启后生效",
 			"prompts.restartNote": "提示词是启动时读进系统提示词的，所以保存完要完全退出并重启 DeepSeek Harness 才会生效。保存的是一份覆盖文件，包升级后默认值会跟着升级，你改过的不会丢。",
 			"rewrite.failed": "改写这不成了",
-			"dock.toggle": "Xsdsh-purge-next-4.6.11-alpha",
-			"dock.newSession": "Xsdsh-purge-next-4.6.11-alpha",
-			"dock.inSession": "Xsdsh-purge-next-4.6.11-alpha",
+			"dock.toggle": "打开面板",
+			"dock.newSession": "打开破甲面板",
+			"dock.inSession": "当前会话",
 			"dock.redteam": "红队猫模式",
 			"dock.full": "全看一遍",
 			"dock.close": "揣起来",
@@ -9284,9 +9284,9 @@ function createCatRuntimeAdapter(deps) {
 			"prompts.reset": "Restored. Takes effect after restart.",
 			"prompts.restartNote": "The prompt is read into the system prompt at startup, so a full quit and restart of DeepSeek Harness is required. Your edit is stored as an override file, so package upgrades update the default without losing your custom text.",
 			"rewrite.failed": "Rewrite failed",
-			"dock.toggle": "Xsdsh-purge-next-4.6.11-alpha",
-			"dock.newSession": "Xsdsh-purge-next-4.6.11-alpha",
-			"dock.inSession": "Xsdsh-purge-next-4.6.11-alpha",
+			"dock.toggle": "Open panel",
+			"dock.newSession": "Open panel",
+			"dock.inSession": "This session",
 			"dock.redteam": "Red team",
 			"dock.full": "Full view",
 			"dock.close": "Collapse",
@@ -9986,17 +9986,11 @@ body:not([data-ds-dark-theme]) .xsdsh-auth-ops button.primary{background:var(--d
 .xsdsh-hero-chip-btn{appearance:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 50%,transparent);border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 10%,transparent);color:var(--dsw-alias-label-primary,currentColor);cursor:pointer;font-family:inherit;font-size:12.5px;line-height:1;white-space:nowrap}
 .xsdsh-hero-chip-btn:hover{border-color:var(--dsw-alias-brand-primary,#6dbf8c);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 18%,transparent)}
 .xsdsh-hero-chip-btn.on{border-color:var(--dsw-alias-brand-primary,#6dbf8c);color:var(--dsw-alias-brand-primary,#6dbf8c);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 18%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 32%,transparent)}
-.xsdsh-tab-chip{display:inline-flex;align-items:flex-end;flex:0 0 auto}
 /* rc5 宿主把页签拆成外层 .tabs + 内层 .viewTabs（仍是 [data-conversation-tabs]），
    内层 gap 32px 且 flex-wrap:wrap：chip 追加后与宿主页签的间距从 rc2 的 36px
    掉到 32px，稍窄就换行。这里只命中带 viewTabs 类名的行，rc2 的
    [data-conversation-tabs] 没有这个类，完全不受影响。32+4=36。 */
 [data-conversation-tabs][class*="viewTabs" i]{flex-wrap:nowrap}
-[data-conversation-tabs][class*="viewTabs" i] > .xsdsh-tab-chip{margin-left:4px}
-.xsdsh-tab-btn{appearance:none;position:relative;border:none;background:transparent;cursor:pointer;padding:0 0 9px;font-family:inherit;font-size:13px;font-weight:500;line-height:16px;color:var(--dsw-alias-label-tertiary,currentColor);white-space:nowrap}
-.xsdsh-tab-btn:hover{color:var(--dsw-alias-label-primary,currentColor)}
-.xsdsh-tab-btn.on{color:var(--dsw-alias-brand-primary,#6dbf8c)}
-.xsdsh-tab-btn.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--dsw-alias-brand-primary,#6dbf8c)}
 /* 玻璃跟随宿主颜色。字重和底的不透明度分开：壳透，字坐在更实的一层上。 */
 .xsdsh-dock{font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif;font-size:14px;line-height:1.6;font-weight:500;-webkit-font-smoothing:antialiased;text-shadow:none}
 /* 玻璃面板只许纯色底：渐变半透会把背后的聊天内容映出不匀的亮带，比纯色难看得多。 */
@@ -12584,71 +12578,6 @@ function clampDockGeom(g) {
 			return null;
 		}
 
-		/** 挂在「对话 / 轨迹 / 上下文」这一排，紧挨上下文。 */
-		function TabRowPurgeMount() {
-			const t = useT();
-			const st = useDock();
-			const [host, setHost] = useState(null);
-			useEffect(() => {
-				let dead = false;
-				let warnedMiss = false;
-				const ensure = () => {
-					if (dead || typeof document === "undefined") return;
-					/* 多路挂点兜底:data-* 优先,ARIA / class 子串兜底 */
-					const row =
-						document.querySelector("[data-conversation-tabs]") ||
-						document.querySelector("[data-conversation-tabrow]") ||
-						document.querySelector("[role='tablist'][aria-label*='对话' i]") ||
-						document.querySelector("[class*='conversation' i][class*='tab' i][class*='row' i]");
-					if (!row) {
-						if (!warnedMiss) {
-							warnedMiss = true;
-							try { console.warn("[Xsdsh-purge-next] TabRowPurgeMount: tab row anchor missing"); } catch { /* ignore */ }
-						}
-						setHost((prev) => (prev ? null : prev));
-						return;
-					}
-					warnedMiss = false;
-					let el = row.querySelector(":scope > .xsdsh-tab-chip");
-					if (!el) {
-						el = document.createElement("div");
-						el.className = "xsdsh-tab-chip";
-						el.setAttribute("data-testid", "Xsdsh-purge-next-tab-chip");
-						row.appendChild(el);
-					}
-					setHost((prev) => (prev === el ? prev : el));
-				};
-				ensure();
-				const obs = typeof MutationObserver !== "undefined"
-					? new MutationObserver(() => ensure())
-					: null;
-				if (obs) obs.observe(document.body, { childList: true, subtree: true });
-				const iv = setInterval(ensure, 1000);
-				return () => {
-					dead = true;
-					if (obs) obs.disconnect();
-					clearInterval(iv);
-				};
-			}, []);
-			if (!host) return null;
-			/* 页签行这颗 chip 和输入区那条开关读的是同一个 dockBus，
-			   所以两个入口永远同步。补上 role="switch" + aria-checked，
-			   读屏才知道它是「开关」而不是「切页签」。 */
-			const btn = h("button", {
-				type: "button",
-				role: "switch",
-				"aria-checked": st.open ? "true" : "false",
-				"aria-label": t("clean.switch.label"),
-				className: "xsdsh-tab-btn" + (st.open ? " on" : ""),
-				title: st.open ? (t("clean.switch.label") + " · " + t("clean.switch.on")) : (t("clean.switch.label") + " · " + t("dock.clean")),
-				onClick: () => toggleDock(),
-			}, t("clean.switch.label"));
-			try {
-				const rd = require("react-dom");
-				if (rd && typeof rd.createPortal === "function") return rd.createPortal(btn, host);
-			} catch { /* host 可能没暴露 react-dom */ }
-			return null;
-		}
 
 
 		function installRewindUi(ctx) {
@@ -12697,7 +12626,7 @@ function clampDockGeom(g) {
 				name: "shell.overlay",
 				id: "Xsdsh-purge-next-dock",
 				order: 50,
-			}, () => h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(TabRowPurgeMount), h(EnvAdaptSendGate))));
+			}, () => h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(EnvAdaptSendGate))));
 			try {
 				if (typeof ctx.inject === "function") {
 					ctx.inject(["sessions", "uiWorkspace", "workspaces", "conversation"], (host) => installRewindUi(host));

@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 1.0.5 (2026-11-30)：还原被调试串顶掉的 dock 标签，删掉重复的页签行入口
+
+1.0.2 重建产物时，把两处从未发布过的调试残留带进了线上包：悬浮球提示写成 `Xsdsh-purge-next-4.6.11-alpha`，页签行多出一颗跟右侧开关同功能的 chip。
+
+### 修复
+
+- **dock 标签还原**：`lib/ui/shell/20-locale.js:42-44`（中文块）与 `:534-536`（英文块）本应是 `打开面板 / 打开破甲面板 / 当前会话` 与 `Open panel / Open panel / This session`，被改成了版本串 `Xsdsh-purge-next-4.6.11-alpha`。按 1.0.1 那份产物（`client.js` 765245 B，sha256 前 16 位 `87F409775DDB295E`，其中这三键正是上述取值）逐字还原；中英两块分别复核：`打开面板`×1、`打开破甲面板`×1、`Open panel`×2、`This session`×1。
+- **删除重复入口**：`lib/ui/shell/88-dock.js:198-262` 的 `TabRowPurgeMount` 用 `document.querySelector("[data-conversation-tabs]")` 等多路兜底找页签行，再 `createPortal` 塞一个 `role="switch"` 按钮，读的是同一个 `dockBus`、调同一个 `toggleDock()`，与 `conversation.input.right` 的 `Xsdsh-purge-next-clean-switch` 功能完全重复。函数与 `lib/ui/shell/99-apply.js:9` 的调用一起删除，连带 `lib/ui/shell/30-css.js` 里 6 条只为它存在的 `.xsdsh-tab-chip` / `.xsdsh-tab-btn` 样式。1.0.1 产物里 `TabRow` 命中 0 次 —— 它从未发布过。
+
+### 证据
+
+| 检查项 | 1.0.1 产物 765245 B | 1.0.2–1.0.4 产物 |
+|---|---|---|
+| 含 `4.6.11-alpha` | False | True |
+| 含 `TabRowPurgeMount` | False | True |
+| 旧路由前缀 `/Xsdsh-purge/` | 0 处 | 0 处（1.0.3 已修） |
+
+### 当前产物
+
+`client.js` 787509 字节（sha256 前 16 位 `5DCE759DB6E6E5D4`），与 `lib/ui/**` 一致。函数符号对比 1.0.1：新增 `CatPage` / `CleanSwitch` / `readSwitchBarOpen` / `saveSwitchBarOpen` / `createCatRuntimeAdapter`，少了 `clampLaunchGeom` —— 这些都是当前 `lib/ui` 源码里既有的界面改动，**不是本轮加的**，本轮未动。
+
+### 门禁
+
+`npm run gate` exit 0：lint 236 文件 0 违规 / typecheck / UI 边界 72 模块 0 问题 / ui-hooks 0 error 0 warning / `client.js 与拼装结果一致（15 段，787509 字节）` / 宿主矩阵 desktop 0.2.2-rc.5 / 9 套件 219 断言全通过。
+
+### 未验证
+
+面板实机：需刷新页面（或重启 DSH NEXT）后确认悬浮球提示变回「打开面板」、页签行不再多出那颗 chip。
 ## 1.0.4 (2026-11-30)：撤销 1.0.3 多加的宿主接口
 
 1.0.3 在修「补丁目录 404」时，顺手给客户端那条一直 404 的调用补了宿主实现：新增 `lib/routes/wallpaper-local.js`（`GET/POST/DELETE /Xsdsh-purge-next/wallpaper-local`）。**这是新增功能，不是修复**——用户的要求是「修好，不要多余功能」。1.0.4 把它撤掉。

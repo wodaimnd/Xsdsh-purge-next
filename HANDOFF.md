@@ -1,8 +1,8 @@
 # HANDOFF — Xsdsh-purge-next
 
-覆盖到: 2026-11-30（本轮目标：发布前审查 + 修好三条静默失效的门禁 + 发 GitHub/Gitee/Codeberg，不发 npm；**追加热修 1.0.3**：1.0.2 重建产物带出的「补丁目录 404」；**1.0.4**：撤销 1.0.3 多加的 `wallpaper-local` 宿主路由）
+覆盖到: 2026-11-30（本轮目标：发布前审查 + 修好三条静默失效的门禁 + 发 GitHub/Gitee/Codeberg，不发 npm；**追加热修 1.0.3**：1.0.2 重建产物带出的「补丁目录 404」；**1.0.4**：撤销 1.0.3 多加的 `wallpaper-local` 宿主路由；**1.0.5**：还原被调试串顶掉的 dock 标签 + 删掉从未发布的重复入口 `TabRowPurgeMount`）
 对标上游: `Xsdsh-purge 4.6.15`（build `20261119-harness-021rc2-022rc5-r13`）
-本包版本: `1.0.4`
+本包版本: `1.0.5`
 
 ---
 
@@ -106,6 +106,16 @@
 
 ---
 
+### 2.8 1.0.5：产物里的两处调试残留（2026-11-30）
+
+用户截图：悬浮球提示是 `Xsdsh-purge-next-4.6.11-alpha`。查证后是两处**从未发布过**的源码残留，被 1.0.2 的重建第一次带进产物。
+
+- `lib/ui/shell/20-locale.js:42-44`（zh）与 `:534-536`（en）的 `dock.toggle` / `dock.newSession` / `dock.inSession` 被整体换成版本串。1.0.1 产物里它们是 `打开面板 / 打开破甲面板 / 当前会话` 与 `Open panel / Open panel / This session`，已按此还原。
+- `lib/ui/shell/88-dock.js:198-262` 的 `TabRowPurgeMount` + `99-apply.js:9` 的调用 + `30-css.js` 里 6 条 `.xsdsh-tab-chip` / `.xsdsh-tab-btn` 样式：在页签行 DOM 里插一颗与 `conversation.input.right` 的 `clean-switch` 同功能的开关。三处一起删。
+
+**判定方法（可复用）**：拿上一份**真正发出去过**的产物当基线，比对可疑字面量与函数符号集。`4.6.11-alpha` / `TabRowPurgeMount` 在 1.0.1 产物里命中 0，在本轮产物里命中 >0 —— 这不是「新功能」，是没清理的调试残留。基线产物现在留在 `$env:TEMP\client.before-163711.js`（765245 B），毁了就只能从 1.0.1 的 Release 附件重取。
+
+**教训**：`build-client --check` 只能证明「产物 = 当前源码」，证明不了「当前源码 = 用户见过的那个版本」。改 `lib/ui/**` 之前先问一句：这行是我要发布的，还是某个调试回合留下的。
 ## 3. 关键不变量（改代码前先读）
 
 1. **`dataOffset` 只有一种算法**：`16 + align4(jsonSize)`。任何人想「简化」回 `16 + jsonSize`，先跑 §4 的解包哈希校验。
