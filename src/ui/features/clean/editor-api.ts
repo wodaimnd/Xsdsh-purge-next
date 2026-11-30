@@ -12,11 +12,11 @@ export function skillUiAllowed(value: unknown) {
 }
 export function createEditorApi(runtime: CleanRuntime) {
   return {
-    rulesApi: async (op: string, extra: JsonRecord = {}) => checked(await runtime.apiJson("/Xsdsh-purge/rules", postBody({ op, ...extra }))),
+    rulesApi: async (op: string, extra: JsonRecord = {}) => checked(await runtime.apiJson("/Xsdsh-purge-next/rules", postBody({ op, ...extra }))),
     skillsApi: async (op: string, extra: JsonRecord = {}) => {
       const init = postBody({ op, ...extra });
-      try { return checked(await runtime.apiJson("/Xsdsh-purge/skills", init)); }
-      catch (error) { if (!skillsRouteMissing(error)) throw error; return checked(await runtime.apiJson("/Xsdsh-purge/skill", init)); }
+      try { return checked(await runtime.apiJson("/Xsdsh-purge-next/skills", init)); }
+      catch (error) { if (!skillsRouteMissing(error)) throw error; return checked(await runtime.apiJson("/Xsdsh-purge-next/skill", init)); }
     },
     warnNeedPrompt: (data: JsonRecord, t: Translate) => {
       // Return a warning to the editor; do not reach into window.alert.

@@ -17,7 +17,7 @@ export function createPromptsController(request: typeof fetch = globalThis.fetch
   const emit = (patch: Partial<PromptsSnapshot>) => { if (!disposed) { state = { ...state, ...patch }; listeners.forEach(listener => listener()); } };
   const dirty = (id: PromptMode = state.active) => state.records[id] !== undefined && state.drafts[id] !== undefined && state.drafts[id] !== state.records[id]?.current;
   const api = async (body?: object) => {
-    const response = await request("/Xsdsh-purge/prompts", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
+    const response = await request("/Xsdsh-purge-next/prompts", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
     return data;

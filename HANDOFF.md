@@ -1,8 +1,8 @@
 # HANDOFF — Xsdsh-purge-next
 
-覆盖到: 2026-11-30（本轮目标：发布前审查 + 修好三条静默失效的门禁 + 发 GitHub，不发 npm）
+覆盖到: 2026-11-30（本轮目标：发布前审查 + 修好三条静默失效的门禁 + 发 GitHub/Gitee/Codeberg，不发 npm；**追加热修 1.0.3**：1.0.2 重建产物带出的「补丁目录 404」）
 对标上游: `Xsdsh-purge 4.6.15`（build `20261119-harness-021rc2-022rc5-r13`）
-本包版本: `1.0.2`
+本包版本: `1.0.3`
 
 ---
 
@@ -15,13 +15,13 @@
 | asar 解包 | ✅ 逐字节正确 | rc.5 整包解到临时目录，26287 条条目比对归档 `integrity.hash`，**0 条不符** |
 | 补丁面（95 条） | ✅ 在 rc.5 源码上真实命中 | `applyPatches` → applied 68 / already 6 / missing_file 8 / skipped 8 / na 5，写 37 个文件；34 个 JS 全部通过 `node --check` |
 | 写入/还原往返 | ✅ 字节级对称 | 合成非对齐 asar（jsonSize=441）走 `applyPatchesViaUnpacked` → `revertPatchesViaUnpacked`，asar sha256 与原始一致 |
-| 脚本测试 | ✅ 8 套全绿，且**门禁真的会跑它们** | `node scripts/run-tests.mjs --mode=build` → `发现测试文件：8 个，本次执行 8 个` / `断言：214 条，214 通过，0 失败`：anchor 37 / apply-progress 7 / bin-preflight 37 / client-bundle 24 / preset-default 37 / **profile-insert 40** / subagent-control 4 / web-reclaim 28。**2026-11-30 之前这条是空跑**（runner 只扫 `test/`，套件都在 `scripts/`，`发现 0 个` 仍打印 `RESULT: PASS`），修法见 §2.6 |
+| 脚本测试 | ✅ 9 套全绿，且**门禁真的会跑它们** | `node scripts/run-tests.mjs --mode=build` → `发现测试文件：9 个，本次执行 9 个` / `断言：219 条，219 通过，0 失败`：anchor 37 / apply-progress 7 / bin-preflight 37 / client-bundle 24 / preset-default 37 / **profile-insert 40** / **route-parity 5** / subagent-control 4 / web-reclaim 28。**2026-11-30 之前这条是空跑**（runner 只扫 `test/`，套件都在 `scripts/`，`发现 0 个` 仍打印 `RESULT: PASS`），修法见 §2.6 |
 | 预设可读 | ✅ 已恢复 | `preset-prompts.readPrompt(home,'redteam')` → `ok:true` 11895 字符；`reverse` → `ok:true` 14277 字符；`.agent-presets/redteam`（24 随包技能）与 `reverse`（4 文件）已重装 |
 | 双重挂载 | ✅ 已消除（代码 + 现场） | 两个 profile 的 `cordis.patch.yml` 里 `Xsdsh-purge-next` 挂载行 = **0 条**；`profileRegistersBundle()` 两处均返回 `true` → 本体行由 bundle overlay 层负责 |
-| 产物与源码一致 | ✅ 2026-11-30 重建 | 之前 `build-client --check` 就报不一致（首个差异 `createCatRuntimeAdapter` vs `createPromptsController`）→ `client.js` 由源码重建为 **790852 B / 15 段**，`--check` 一致 |
+| 产物与源码一致 | ✅ 2026-11-30 重建（1.0.3 再建一次） | 之前 `build-client --check` 就报不一致（首个差异 `createCatRuntimeAdapter` vs `createPromptsController`）→ `client.js` 由源码重建为 **790902 B / 15 段**，`--check` 一致 |
 | lint | ✅ 0 违规（基线已入库） | `node scripts/lint.mjs` → `扫描 235 个文件 / 结果：通过（0 违规）`。此前 `.lint-baseline.json` 既不在本地也不在远端，棘轮空表 → 60 条历史违规全算新增，**已发布的仓库自己跑 lint 也永远红** |
 | ui-hooks lint | ✅ 0 error / 0 warning | 新增 `eslint.config.mjs`；此前文件不存在，`npm run lint:ui-hooks` 一直 exit 2，`gate` 从没走过它后面的步骤 |
-| 完整门禁 | ✅ `npm run gate` exit 0 | lint → typecheck → ui-boundaries（72 模块 0 问题）→ ui-hooks → build-client --check → 宿主矩阵 → run-tests（8 套 214 断言） |
+| 完整门禁 | ✅ `npm run gate` exit 0 | lint → typecheck → ui-boundaries（72 模块 0 问题）→ ui-hooks → build-client --check → 宿主矩阵 → run-tests（9 套 219 断言） |
 | 界面实机 | ⚠️ 未验证（需重启） | 见 §5「已知缺口」第 1 条 |
 
 宿主侧 `purge_status` 在运行中的 rc.5 里可正常调用（Host 半加载成功），报 `app.asar 还在 / 插件根未定位` 是**密封包尚未 apply 的正常前置状态**，不是回归。
@@ -78,6 +78,21 @@
 - **仓库卫生**：`.gitignore` 加 `.backups/` `*.bak` `*.bak-*` `*.orig` `*.rej` `package-lock.json`；10 个采集物（`scripts/probe-capture.txt` 710 KB、`probe-out.txt`、`tmp-shot*.png`、`tmp-crop-bl.png`、`tmp-probe-{read,strip,summary}.mjs`、`tmp-read-asar-slice.mjs`、`tmp-scan-loader.mjs`）+ `lib/redteam/tools.js.bak-guard-20261105-130039` 移到 `.backups/stray-20261130/`（该目录已忽略）；`scripts/probe-server.mjs` 保留（有文档的开发工具）。
 - **元数据**：`dsh.forge.source` 的 `local:G:\AI PGRM\…` 改 `git:https://github.com/wodaimnd/xsdsh-purge-next`（原值把本机绝对路径发布出去了）；回填远端独有的 `dshNextCompat.renameNote` 与 `npmPublishBlocked`；README / README.zh-CN 顶部加分叉声明（不发 npm、git 安装、命名规则、Node/engines 版本），并把原「走 npm 包」的安装段改掉。
 - **误报留证（不改）**：`lib/extract-asar.js:247/1684` 是注释在讲历史 bug；`lib/patches/tool.js:1785/1810/1854` 在补丁载荷的字符串字面量里且都有兜底（`catch (_nonJsonGatewayError) {}` 之后 `throw new LlmError`）；7 条 `no-ctx-effect` 对槽位是冗余（宿主 `slots` 文档原文：`register`/`inject` 的释放挂在**调用方 fiber** 上）；`slot.unknown` 经实机槽位树核实两者都存在。详见 `CHANGELOG.md` 的「发布前审查修复（2026-11-30）」九节。
+
+---
+
+### 2.7 1.0.3 热修：清洗页「补丁目录读取失败：404」（2026-11-30 晚）
+
+**症状**：重启后清洗页统计条全空、正文红字「补丁目录读取失败：404 Not Found」，落点照常显示。
+
+**根因**：1.0.2 为了让 `build-client --check` 通过而重建了 `client.js`（765245 → 790852 B）——**该产物自 2026-11-09 以来第一次重建**。拼装按 `lib/ui/client.fragments.json` 的 15 段走，`drillModule` 指向 `src/ui/features/drill`，其余 `src/ui` 模块随 `client-modules.ts` 一并进产物；而那套 `src/ui/**` 有 5 个文件、10 处还写着旧前缀 `/Xsdsh-purge/`：
+`src/ui/features/clean/api.ts`（4）、`clean/editor-api.ts`（3）、`app/IntegratedApp.tsx`（2）、`features/prompts/controller.ts`（1）、`features/cat/runtime.ts`（1）。宿主注册的一律是 `/Xsdsh-purge-next/*`，于是 `catalogue()` 打 `/Xsdsh-purge/patches` → 落到路由表 `fallback` → 404。
+
+**为什么三层检查都没拦住**：测试只断言「apply 请求了 rewind 所需服务」这类**形状**，不断言路径字面量与宿主注册表对齐；门禁的 `build-client --check` 只比「产物==源码」；宿主日志只有一条 404，混在正常请求里。
+
+**修法**：① 10 处前缀改为 `/Xsdsh-purge-next/`，重建产物（790902 B）；② 新增 `lib/routes/wallpaper-local.js`（此前只有客户端在调、宿主从未实现的第二个 404）；③ 新增 `scripts/test-route-parity.mjs`（5 条断言，已进 `run-tests`）——产物与源码都不许出现旧前缀，客户端字面量请求必须在宿主注册表里，allowlist 只留 `/Xsdsh-purge-next/continue` 并断言它不许烂在表里；④ 负向验证过：分别往产物与 `src/ui/features/clean/api.ts` 注入一处旧前缀，两次都变红（`4 PASS / 1 FAIL`、exit 1），还原后 SHA-256 与 `--check` 都一致。
+
+**教训（写给下一轮）**：`npm run gate` 全绿只能证明「源码自洽 + 产物与源码一致」，**证明不了「界面点下去对」**。「改了 `src/ui/**` 却没重建」和「重建了但没重启验证」是两件独立的坑，这一轮两个都踩了。
 
 ---
 
@@ -172,6 +187,9 @@ console.log('校验', n, '不符', bad.length);          // 期望 不符 0
 7. **`dsh.forge.effects` / `dsh.forge.source` 是 11-27 那轮补的**（`package.json` 的 `dsh.forge`）：之前缺声明，检查器无法判断「装坏了该清理什么、包从哪来」。声明按实际行为写，不是抄模板。
 8. **发行版**：**不发 npm，永不**。理由写在 `package.json.dshNextCompat.npmPublishBlocked`（npm 扫描把本包判 malware、账号转只读）。只经 git 分发（GitHub / Gitee / Codeberg）。裸名 `xsdsh-purge-next` 在 npm 上留着 0.0.0-stage 空占位（365 B，不可安装）。发布前必跑 `npm run gate` 并核对「执行了几个文件、断言几条」，不要只看最后一个 PASS。
 9. **产物不许手改**：`client.js` 是 `scripts/build-client.mjs` 拼 15 段出来的（`lib/ui/client.fragments.json` 定顺序）。要改客户端行为改 `lib/ui/**` 或 `src/ui/**` 再重建；直接改 `client.js` 会让 `build-client --check` 报不一致，而它是 `gate` 中间那一步 —— 11-09 到 11-30 之间就处于这个状态。
+10. **`src/ui/**` 是一套还没完全搬完的新界面，产物里同时含它和 `lib/ui/**` 老片段**：所以改 `src/ui/**` 里的任何接口路径，都等于改线上行为；`/Xsdsh-purge/` 这个旧前缀在 1.0.3 已清零，靠 `scripts/test-route-parity.mjs` 守着（产物、`src/`、`lib/` 三处都查，客户端字面量必须在宿主注册表里）。**新增客户端调用前先确认宿主有那条路由**，否则就是下一个 404。
+11. **`/Xsdsh-purge-next/continue` 是历史欠账**：`lib/ui/rewind/70-rewind.js:342/569/588` 仍在调，宿主从未注册；对应按钮的注册在 `lib/ui/rewind/95-install.js:29` 是注释掉的，所以按不到。保留在 allowlist 里，别为了让测试变绿去实现一个没人用的接口，也别把它从 allowlist 删掉制造噪音。
+12. **`Xsdsh-purge-next-dock` 在实机槽位快照里 `active: false`**（同槽位其它注册项是 `true`），但面板照常渲染、dock 也在。宿主 `dsh-client-ui-slots` 的语义是 `active: activeSet.has(entry)`（`entries` 保留历史），所以这更可能是「注册后被重挂过一次」而不是不生效；**下一次重启后拍一张实机快照再判定**，不要凭这个字段就回滚第 6 个入口（`TabRowPurgeMount`）。
 
 ---
 

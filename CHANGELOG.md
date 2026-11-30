@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## 1.0.3 (2026-11-30)：修复清洗页「补丁目录读取失败：404」
+
+1.0.2 发布、重启一次后即复现：清洗页统计条（已应用/待应用/跳过/本端不需要/文件缺失/未匹配/未知）全空，正文红字 **「补丁目录读取失败：404 Not Found」**。
+
+### 根因：重建产物把从未上过线的 `src/ui/**` 打了进去，那套还写着旧路由前缀
+
+- 1.0.2 为了让 `build-client --check` 通过，重建了 `client.js`（765245 → 790852 B）——这是该产物自 2026-11-09 以来**第一次**重建。
+- 拼装按 `lib/ui/client.fragments.json` 的 15 段走，`drillModule` 指向 `src/ui/features/drill`，其余 `src/ui` 模块随 `client-modules.ts` 一起进产物。
+- 其中 5 个文件、10 处仍写旧前缀 `/Xsdsh-purge/`（宿主注册的一律是 `/Xsdsh-purge-next/*`）：`src/ui/features/clean/api.ts` 4 处、`clean/editor-api.ts` 3 处、`app/IntegratedApp.tsx` 2 处、`features/prompts/controller.ts` 1 处、`features/cat/runtime.ts` 1 处。
+- `catalogue()` 于是请求 `/Xsdsh-purge/patches` → 命中宿主路由表的 `fallback` → 404。宿主日志同一时刻只有一条 404（`route:"fallback"`），其它接口都是 200/405/503。
+- 三方对照：线上 1.0.1 的产物 `/Xsdsh-purge/` 命中 **0** 次；出问题的重建产物命中 **10** 次；修正后 **0** 次。所以「之前能用」和「现在 404」两件事都成立，差别只在产物。
+
+### 修复
+
+- 5 个文件 10 处 `/Xsdsh-purge/` → `/Xsdsh-purge-next/`，重建产物（**790902 B / 15 段**，`--check` 一致）。
+- 新增 `lib/routes/wallpaper-local.js`：`GET / POST {path} / DELETE /Xsdsh-purge-next/wallpaper-local`，返回体对齐 `src/ui/features/cat/runtime.ts` 的 `LocalWallpaper { path, name, kind, exists, ext?, mtime? }`，记录落在 `$DSH_HOME/Xsdsh-purge-core/cat-wallpaper.json`，只存路径、不碰被引用文件。**这个接口此前只有客户端在调、宿主从未实现**（同一批 `src/ui` 代码带出来的第二个 404），按需触发，不会拖垮面板。
+- 新增 `scripts/test-route-parity.mjs`（5 条断言，已进 `run-tests`）：① 产物不得含旧前缀；② `src/` 与 `lib/` 源码不得含旧前缀；③ 客户端字面量请求的路径必须在宿主注册表里；④ 宿主注册表非空；⑤ allowlist（只留 `/Xsdsh-purge-next/continue` 这条历史欠账）不得烂在表里。
+- 负向验证（证明这条守卫会响，不是恒绿）：往产物追加一处 `/Xsdsh-purge/patches` → `4 PASS / 1 FAIL`、exit 1；往 `src/ui/features/clean/api.ts` 追加一处 `/Xsdsh-purge/status` → 同样变红；两次还原后 `client.js` 与源码 SHA-256 与改前一致，`--check` 通过。
+- `lib/index.js` 撞上 H4「巨型文件不得增长」（基线 2099 行）：把 `./identity.js` 的 import 折成 2 行，净减 9 行 → 2092 行，未动基线。
+
+### 门禁
+
+`npm run gate` exit 0：lint 0 违规 / typecheck / UI 边界 72 模块 0 问题 / ui-hooks 0-0 / 产物一致 790902 B / 宿主矩阵 desktop/0.2.2-rc.5 / **9 个套件 219 条断言全绿**（新增 route-parity 5 条）。
+
+### 未验证
+
+- **面板实机**：新 bundle 要重启 DSH NEXT 才加载，本轮未重启。上一版就是这么漏出去的——「门禁绿」证明不了「界面对」。
+- `/Xsdsh-purge-next/continue`：rewind「继续」按钮的接口宿主仍未实现（该按钮的注册在 `lib/ui/rewind/95-install.js:29` 是注释掉的），1.0.x 一直如此，不随本次修复变化。
+
+---
+
 ## 1.0.2 (2026-11-27)：适配 DSH NEXT 0.2.2-rc.5（desktop 2.0.24-next）
 
 对标上游 `Xsdsh-purge 4.6.15`（build 20261119-harness-021rc2-022rc5-r13），同步到本分叉。

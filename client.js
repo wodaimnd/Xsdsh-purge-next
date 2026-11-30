@@ -696,13 +696,13 @@ function postBody(body) {
 }
 function createCleanApi(runtime) {
   let statusFlight = null;
-  const get = async (route) => checked(await runtime.apiJson("/Xsdsh-purge/" + route));
-  const post = async (route, body) => checked(await runtime.apiJson("/Xsdsh-purge/" + route, postBody(body)));
+  const get = async (route) => checked(await runtime.apiJson("/Xsdsh-purge-next/" + route));
+  const post = async (route, body) => checked(await runtime.apiJson("/Xsdsh-purge-next/" + route, postBody(body)));
   return {
     get,
     post,
     status() {
-      if (!statusFlight) statusFlight = (runtime.statusApi ? runtime.statusApi() : runtime.apiJson("/Xsdsh-purge/status")).then((value) => checked(value)).finally(() => {
+      if (!statusFlight) statusFlight = (runtime.statusApi ? runtime.statusApi() : runtime.apiJson("/Xsdsh-purge-next/status")).then((value) => checked(value)).finally(() => {
         statusFlight = null;
       });
       return statusFlight;
@@ -722,7 +722,7 @@ function createCleanApi(runtime) {
       const timeout = route === "apply" ? 6e5 : route === "uninstall" ? 9e4 : 12e4;
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const response = await (runtime.fetch || fetch)("/Xsdsh-purge/" + route, { ...postBody(body), cache: "no-store", credentials: "same-origin", signal: controller.signal });
+        const response = await (runtime.fetch || fetch)("/Xsdsh-purge-next/" + route, { ...postBody(body), cache: "no-store", credentials: "same-origin", signal: controller.signal });
         const data = record(await response.json());
         if (!response.ok && data.busy !== true && !data.error) data.error = "HTTP " + response.status;
         if (!response.ok) data.ok = false;
@@ -1706,14 +1706,14 @@ function skillUiAllowed(value) {
 }
 function createEditorApi(runtime) {
   return {
-    rulesApi: async (op, extra = {}) => checked(await runtime.apiJson("/Xsdsh-purge/rules", postBody({ op, ...extra }))),
+    rulesApi: async (op, extra = {}) => checked(await runtime.apiJson("/Xsdsh-purge-next/rules", postBody({ op, ...extra }))),
     skillsApi: async (op, extra = {}) => {
       const init = postBody({ op, ...extra });
       try {
-        return checked(await runtime.apiJson("/Xsdsh-purge/skills", init));
+        return checked(await runtime.apiJson("/Xsdsh-purge-next/skills", init));
       } catch (error) {
         if (!skillsRouteMissing(error)) throw error;
-        return checked(await runtime.apiJson("/Xsdsh-purge/skill", init));
+        return checked(await runtime.apiJson("/Xsdsh-purge-next/skill", init));
       }
     },
     warnNeedPrompt: (data, t) => {
@@ -2699,7 +2699,7 @@ function createPromptsController(request = globalThis.fetch.bind(globalThis)) {
   };
   const dirty = (id = state.active) => state.records[id] !== void 0 && state.drafts[id] !== void 0 && state.drafts[id] !== state.records[id]?.current;
   const api2 = async (body) => {
-    const response = await request("/Xsdsh-purge/prompts", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json", ...body ? { "content-type": "application/json" } : {} }, ...body ? { method: "POST", body: JSON.stringify(body) } : {} });
+    const response = await request("/Xsdsh-purge-next/prompts", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json", ...body ? { "content-type": "application/json" } : {} }, ...body ? { method: "POST", body: JSON.stringify(body) } : {} });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
     return data;
@@ -8438,7 +8438,7 @@ function IntegratedApp(props) {
     const clean = runtime.clean;
     if (!clean || !clean.statusApi && !clean.apiJson) return;
     let alive = true;
-    const status = clean.statusApi ? clean.statusApi() : clean.apiJson("/Xsdsh-purge/status");
+    const status = clean.statusApi ? clean.statusApi() : clean.apiJson("/Xsdsh-purge-next/status");
     Promise.resolve(status).then((value) => {
       if (!alive) return;
       const plugin = value && typeof value === "object" ? value.plugin_version : void 0;
@@ -8527,7 +8527,7 @@ function createCatRuntimeAdapter(deps) {
     };
   };
   const request = async (init) => {
-    const response = await deps.fetch("/Xsdsh-purge/wallpaper-local", { credentials: "same-origin", cache: "no-store", ...init });
+    const response = await deps.fetch("/Xsdsh-purge-next/wallpaper-local", { credentials: "same-origin", cache: "no-store", ...init });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
     return data;

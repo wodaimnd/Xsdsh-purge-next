@@ -66,8 +66,8 @@ export function IntegratedApp(props: IntegratedAppProps) {
     /* 部分宿主/测试只注入外观能力：没有状态接口就不显示版本，不影响其余页面。 */
     if (!clean || (!clean.statusApi && !clean.apiJson)) return;
     let alive = true;
-    /* 复用宿主的 statusApi 单飞：与清洗页共用同一次 /Xsdsh-purge/status，不额外打一轮。 */
-    const status = clean.statusApi ? clean.statusApi() : clean.apiJson("/Xsdsh-purge/status");
+    /* 复用宿主的 statusApi 单飞：与清洗页共用同一次 /Xsdsh-purge-next/status，不额外打一轮。 */
+    const status = clean.statusApi ? clean.statusApi() : clean.apiJson("/Xsdsh-purge-next/status");
     Promise.resolve(status).then(value => {
       if (!alive) return;
       const plugin = value && typeof value === "object" ? (value as { plugin_version?: unknown }).plugin_version : undefined;

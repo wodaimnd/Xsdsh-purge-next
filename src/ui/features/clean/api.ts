@@ -15,12 +15,12 @@ export function postBody(body: JsonRecord): RequestInit {
 }
 export function createCleanApi(runtime: CleanRuntime) {
   let statusFlight: Promise<CleanStatus> | null = null;
-  const get = async (route: string) => checked(await runtime.apiJson("/Xsdsh-purge/" + route));
-  const post = async (route: string, body: JsonRecord) => checked(await runtime.apiJson("/Xsdsh-purge/" + route, postBody(body)));
+  const get = async (route: string) => checked(await runtime.apiJson("/Xsdsh-purge-next/" + route));
+  const post = async (route: string, body: JsonRecord) => checked(await runtime.apiJson("/Xsdsh-purge-next/" + route, postBody(body)));
   return {
     get, post,
     status(): Promise<CleanStatus> {
-      if (!statusFlight) statusFlight = (runtime.statusApi ? runtime.statusApi() : runtime.apiJson("/Xsdsh-purge/status"))
+      if (!statusFlight) statusFlight = (runtime.statusApi ? runtime.statusApi() : runtime.apiJson("/Xsdsh-purge-next/status"))
         .then(value => checked(value) as CleanStatus).finally(() => { statusFlight = null; });
       return statusFlight;
     },
@@ -39,7 +39,7 @@ export function createCleanApi(runtime: CleanRuntime) {
       const timeout = route === "apply" ? 600000 : route === "uninstall" ? 90000 : 120000;
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const response = await (runtime.fetch || fetch)("/Xsdsh-purge/" + route, { ...postBody(body), cache: "no-store", credentials: "same-origin", signal: controller.signal });
+        const response = await (runtime.fetch || fetch)("/Xsdsh-purge-next/" + route, { ...postBody(body), cache: "no-store", credentials: "same-origin", signal: controller.signal });
         const data = record(await response.json());
         if (!response.ok && data.busy !== true && !data.error) data.error = "HTTP " + response.status;
         if (!response.ok) data.ok = false;

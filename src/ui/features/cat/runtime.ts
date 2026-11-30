@@ -34,7 +34,7 @@ export function createCatRuntimeAdapter(deps: CatLegacyDependencies) {
       musicStatus: !music.on ? "off" : el?.error ? "error" : el && !el.paused && !el.muted && el.readyState >= 2 ? "playing" : "waiting" };
   };
   const request = async (init?: RequestInit): Promise<LocalWallpaper> => {
-    const response = await deps.fetch("/Xsdsh-purge/wallpaper-local", { credentials: "same-origin", cache: "no-store", ...init });
+    const response = await deps.fetch("/Xsdsh-purge-next/wallpaper-local", { credentials: "same-origin", cache: "no-store", ...init });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
     return data;

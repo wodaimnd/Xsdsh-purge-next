@@ -1,6 +1,6 @@
 {
   "name": "xsdsh-purge-next",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "dsh破甲 核心精简版（DSH NEXT / rc.5 专用；独立包名、模块 id、状态目录）",
   "type": "module",
   "main": "lib/index.js",
@@ -303,7 +303,7 @@
       "cleanup": "裸名 xsdsh-purge-next 留有 0.0.0-stage（365 B 空占位，不可安装）；解封后可在 npm 设置里删弃该包名，否则该名不可再用"
     },
     "forkVersionOrigin": "4.6.12-next.2",
-    "versionNote": "1.0.0 曾在 npm 上 staged 但未完成（E409 无法覆盖），首版改用 1.0.1；1.0.2 = 适配 DSH NEXT 0.2.2-rc.5（desktop 2.0.24-next）"
+    "versionNote": "1.0.0 曾在 npm 上 staged 但未完成（E409 无法覆盖），首版改用 1.0.1；1.0.2 = 适配 DSH NEXT 0.2.2-rc.5（desktop 2.0.24-next）；1.0.3 = 修 1.0.2 重建产物时带出的「补丁目录 404」（src/ui 里残留的旧路由前缀）"
   },
   "author": "Kewei Chen <wodaimnd@users.noreply.github.com>",
   "contributors": [
