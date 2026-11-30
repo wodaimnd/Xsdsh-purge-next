@@ -29,7 +29,13 @@
   <a href="README.md">English</a> | <a href="README.zh-CN.md">中文</a>
 </p>
 
-> **Renamed in 4.0.0: `dsh-purge` → `Xsdsh-purge`.** Package name, plugin name, install dirs, module specifiers, HTTP routes (`/Xsdsh-purge/*`), CSS prefixes, localStorage keys, the data dir and the backup suffix all changed. **Existing installs migrate themselves**: already-injected host markers are rewritten on the next *Clean*, legacy `.dshpurge.bak` backups still restore, `$DSH_HOME/dsh-purge` moves to `$DSH_HOME/Xsdsh-purge` on first boot, and the wallpaper / glass settings carry over from the old localStorage keys.
+> **This repository is a fork: `Xsdsh-purge-next` 1.0.2.** It is forked from [YuJunZhiXue/Xsdsh-purge](https://github.com/YuJunZhiXue/Xsdsh-purge) (upstream 4.6.15) and targets **DSH NEXT 0.2.2-rc.5**. It is **not published to npm** — the npm scan classified the upstream package name as malware and put the account in read-only mode, so distribution is **git only**. Install from this repository's `package.json` → `dsh.install` (`…/main.tar.gz`, `…/main.zip`, or `git+https://github.com/wodaimnd/xsdsh-purge-next.git`). Do **not** `npm i Xsdsh-purge`: that is the upstream project, not this fork.
+>
+> Names in this fork: package / module id **`xsdsh-purge-next`** (lowercase, per npm rules), plugin display name **`Xsdsh-purge-next`**, HTTP routes **`/Xsdsh-purge-next/*`** (uppercase — routes must stay ASCII), data dir **`$DSH_HOME/Xsdsh-purge-core`**. Node.js **≥22.13.0**, `engines.dsh` **>=0.2.2-rc.1 <0.3.0**.
+>
+> The sections below are kept from upstream. **Where they disagree with this block (version numbers, npm install, host pin, "updates paused"), this block wins.**
+
+> **Renamed in 4.0.0: `dsh-purge` → `Xsdsh-purge` (upstream history).** Package name, plugin name, install dirs, module specifiers, HTTP routes (`/Xsdsh-purge/*`), CSS prefixes, localStorage keys, the data dir and the backup suffix all changed. **Existing installs migrate themselves**: already-injected host markers are rewritten on the next *Clean*, legacy `.dshpurge.bak` backups still restore, `$DSH_HOME/dsh-purge` moves to `$DSH_HOME/Xsdsh-purge` on first boot, and the wallpaper / glass settings carry over from the old localStorage keys.
 
 > **Updates paused.** The author has no steady income for now because of work. Maintenance is on hold: no new releases, issues / PRs are not taken, and new dsh versions are not guaranteed. The repo stays usable; see Sponsor below. When maintenance resumes, this README will say so.
 
@@ -37,7 +43,7 @@
 >
 > Adding the plugin to a profile does not patch the host. Click **Xsdsh-purge** beside the session title → **Clean** → **Apply**. A successful Apply restarts; an unfinished Apply does not. After the restart, start a new chat — that is when the inject enters the session.
 >
-> Node.js **≥18**. Windows no-flash needs **Node ≥22**. Hub one-click and the commands below both install the npm package `Xsdsh-purge`.
+> Node.js **≥22.13.0**. Windows no-flash needs **Node ≥22**. **This fork is git-only** — install from the repository (`dsh.install` in `package.json`); the npm package `Xsdsh-purge` belongs to upstream and is not this project.
 
 ## Contents
 

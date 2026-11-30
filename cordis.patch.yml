@@ -63,3 +63,15 @@
     # 逆向控制台：POST /reverse/api（样本库 / 结论 / 证据链 / 技能浏览 / 工具链探测）
     - id: xsdsh-purge-next-reverse-ui
       name: xsdsh-purge-next/reverse/ui
+
+    # 随包运维说明书：把 skills/xsdsh-purge-next-maintenance 挂进会话 skill 目录。
+    # 注意 skills/ 下还有 redteam/（扁平 .md）与 reverse/（目录束）两套战术技能，
+    # 它们由预设自己的技能发现逻辑消费（见 preset 的 skillDir），不走这里 ——
+    # 这里只挂顶层维护手册，避免与预设的技能库重复注入。
+    - id: xsdsh-purge-next-manual-skill
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: xsdsh-purge-next
+        includeDefaultRoots: false
+        watch: false
+        bundledSkillDir: !!js (function () { var path = process.getBuiltinModule('node:path'); var mod = process.getBuiltinModule('node:module'); var b = String(baseUrl || ''); var anchors = [b, b + '/', b + '\\']; for (var i = 0; i < anchors.length; i++) { var req = null; try { req = mod.createRequire(anchors[i]) } catch (error) { req = null } if (req !== null) { try { return path.join(path.dirname(req.resolve('xsdsh-purge-next/package.json')), 'skills') } catch (error) {} } } return path.join(b, 'node_modules', 'xsdsh-purge-next', 'skills') })()

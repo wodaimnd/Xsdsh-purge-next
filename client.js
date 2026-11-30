@@ -37,6 +37,7 @@ __export(client_modules_exports, {
   Drill: () => drill_exports,
   IntegratedApp: () => IntegratedApp,
   createAppearanceController: () => createAppearanceController,
+  createCatRuntimeAdapter: () => createCatRuntimeAdapter,
   createPromptsController: () => createPromptsController
 });
 module.exports = __toCommonJS(client_modules_exports);
@@ -57,6 +58,7 @@ function Btn(props) {
 var APP_TABS = [
   { id: "clean", label: "清洗" },
   { id: "drill", label: "演练台" },
+  { id: "cat", label: "猫猫" },
   { id: "prompts", label: "模式提示词" },
   { id: "look", label: "外观" }
 ];
@@ -324,7 +326,7 @@ function AppShell(props) {
     if (event.target.closest("button,a,input,select,textarea,label")) return;
     props.onDragStart?.(event);
   };
-  return /* @__PURE__ */ h("div", { ref: props.rootRef, className: "purge-app", "data-xsdsh-ui": "app", hidden: props.open === false, style: { ...props.style, ...NO_DRAG } }, /* @__PURE__ */ h("style", null, APP_SHELL_CSS), /* @__PURE__ */ h("header", { className: "purge-app__header", style: NO_DRAG, onPointerDown: header }, /* @__PURE__ */ h("div", { className: "purge-app__brand", style: NO_DRAG, title: props.onDragStart ? "按住拖动面板" : void 0 }, /* @__PURE__ */ h("strong", null, "dsh破甲"), props.version && /* @__PURE__ */ h("span", { className: "purge-app__version" }, props.version)), /* @__PURE__ */ h("button", { type: "button", className: "purge-app__button", onClick: props.onClose }, "收起")), /* @__PURE__ */ h(NavigationTabs, { id, label: "dsh破甲 功能", tabs: APP_TABS, value: props.tab, onChange: props.onTabChange }), /* @__PURE__ */ h(
+  return /* @__PURE__ */ h("div", { ref: props.rootRef, className: "purge-app", "data-xsdsh-ui": "app", hidden: props.open === false, style: { ...props.style, ...NO_DRAG } }, /* @__PURE__ */ h("style", null, APP_SHELL_CSS), /* @__PURE__ */ h("header", { className: "purge-app__header", style: NO_DRAG, onPointerDown: header }, /* @__PURE__ */ h("div", { className: "purge-app__brand", style: NO_DRAG, title: props.onDragStart ? "按住拖动面板" : void 0 }, /* @__PURE__ */ h("strong", null, "Xsdsh-purge"), props.version && /* @__PURE__ */ h("span", { className: "purge-app__version" }, props.version)), /* @__PURE__ */ h("button", { type: "button", className: "purge-app__button", onClick: props.onClose }, "收起")), /* @__PURE__ */ h(NavigationTabs, { id, label: "Xsdsh-purge 功能", tabs: APP_TABS, value: props.tab, onChange: props.onTabChange }), /* @__PURE__ */ h(
     "div",
     {
       className: `purge-app__body${props.tab === "drill" ? " purge-app__body--drill" : ""}`,
@@ -694,13 +696,13 @@ function postBody(body) {
 }
 function createCleanApi(runtime) {
   let statusFlight = null;
-  const get = async (route) => checked(await runtime.apiJson("/Xsdsh-purge-next/" + route));
-  const post = async (route, body) => checked(await runtime.apiJson("/Xsdsh-purge-next/" + route, postBody(body)));
+  const get = async (route) => checked(await runtime.apiJson("/Xsdsh-purge/" + route));
+  const post = async (route, body) => checked(await runtime.apiJson("/Xsdsh-purge/" + route, postBody(body)));
   return {
     get,
     post,
     status() {
-      if (!statusFlight) statusFlight = (runtime.statusApi ? runtime.statusApi() : runtime.apiJson("/Xsdsh-purge-next/status")).then((value) => checked(value)).finally(() => {
+      if (!statusFlight) statusFlight = (runtime.statusApi ? runtime.statusApi() : runtime.apiJson("/Xsdsh-purge/status")).then((value) => checked(value)).finally(() => {
         statusFlight = null;
       });
       return statusFlight;
@@ -720,7 +722,7 @@ function createCleanApi(runtime) {
       const timeout = route === "apply" ? 6e5 : route === "uninstall" ? 9e4 : 12e4;
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const response = await (runtime.fetch || fetch)("/Xsdsh-purge-next/" + route, { ...postBody(body), cache: "no-store", credentials: "same-origin", signal: controller.signal });
+        const response = await (runtime.fetch || fetch)("/Xsdsh-purge/" + route, { ...postBody(body), cache: "no-store", credentials: "same-origin", signal: controller.signal });
         const data = record(await response.json());
         if (!response.ok && data.busy !== true && !data.error) data.error = "HTTP " + response.status;
         if (!response.ok) data.ok = false;
@@ -943,7 +945,7 @@ function useCleanController(runtime, suppliedOp) {
     const subsetApply = Array.isArray(patchIds) && patchIds.length > 0;
     if (route === "apply" && !subsetApply && Array.isArray(patchIds)) return false;
     if (route === "apply" && subsetApply && !catalogueReady) return false;
-    const messages = { apply: "", revert: "按备份还原所有已应用文件？", uninstall: "卸载 Xsdsh-purge-next，恢复备份、清理运行时并撤销注册？", "cleanup-residue": "清理 resources/app 旧路残留并还原 header？宿主可能退出。" };
+    const messages = { apply: "", revert: "按备份还原所有已应用文件？", uninstall: "卸载 Xsdsh-purge，恢复备份、清理运行时并撤销注册？", "cleanup-residue": "清理 resources/app 旧路残留并还原 header？宿主可能退出。" };
     if (messages[route] && !runtime.confirm(messages[route])) return false;
     inFlight.active = true;
     setRevertResult(null);
@@ -1704,14 +1706,14 @@ function skillUiAllowed(value) {
 }
 function createEditorApi(runtime) {
   return {
-    rulesApi: async (op, extra = {}) => checked(await runtime.apiJson("/Xsdsh-purge-next/rules", postBody({ op, ...extra }))),
+    rulesApi: async (op, extra = {}) => checked(await runtime.apiJson("/Xsdsh-purge/rules", postBody({ op, ...extra }))),
     skillsApi: async (op, extra = {}) => {
       const init = postBody({ op, ...extra });
       try {
-        return checked(await runtime.apiJson("/Xsdsh-purge-next/skills", init));
+        return checked(await runtime.apiJson("/Xsdsh-purge/skills", init));
       } catch (error) {
         if (!skillsRouteMissing(error)) throw error;
-        return checked(await runtime.apiJson("/Xsdsh-purge-next/skill", init));
+        return checked(await runtime.apiJson("/Xsdsh-purge/skill", init));
       }
     },
     warnNeedPrompt: (data, t) => {
@@ -2522,7 +2524,7 @@ var clean_default = '.clean9{--c9-bg:var(--xsdsh-panel,#fff);--c9-soft:var(--xsd
 // src/ui/features/clean/CleanPage.tsx
 var RulesSection2 = RulesSection;
 var SkillsSection2 = SkillsSection;
-var titles = { patch: "补丁", hooks: "Hook拦截", prompt: "提示词", own: "自己的服务器", rules: "规矩本", skills: "Skill", uninstall: "卸载 Xsdsh-purge-next" };
+var titles = { patch: "补丁", hooks: "Hook拦截", prompt: "提示词", own: "自己的服务器", rules: "规矩本", skills: "Skill", uninstall: "卸载 Xsdsh-purge" };
 var cards = [
   { id: "hooks", description: HOOK_DESCRIPTION },
   { id: "prompt", description: "编辑与恢复提示词，保留真实注入状态" },
@@ -2562,7 +2564,7 @@ function CleanPage({ runtime, op }) {
   const tileTone = (id) => id === "hooks" ? { synced: "ok", dirty: "warn", applied_unrestarted: "warn", unknown: "mut" }[hookState(c.status)] : id === "uninstall" ? "bad" : "mut";
   return /* @__PURE__ */ React.createElement("div", { ref: root, className: "clean9", "data-glass": glassOn ? "1" : "0" }, /* @__PURE__ */ React.createElement("style", null, clean_default), /* @__PURE__ */ React.createElement("div", { className: "clean9-page-head" }, /* @__PURE__ */ React.createElement("h2", null, "清洗"), /* @__PURE__ */ React.createElement("span", { className: "clean9-pill" }, c.status?.surface || "宿主状态待检测"), /* @__PURE__ */ React.createElement("span", { className: "clean9-version" }, c.status?.plugin_version ? "v" + c.status.plugin_version : ""), runtime.glass && /* @__PURE__ */ React.createElement("label", null, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: glassOn, onChange: (event) => changeGlass(event.target.checked) }), "液态玻璃")), glassError && /* @__PURE__ */ React.createElement("p", { role: "alert" }, "液态玻璃设置未保存：", glassError), /* @__PURE__ */ React.createElement("button", { type: "button", className: "clean9-patch-card", "aria-haspopup": "dialog", onClick: () => setPanel("patch") }, /* @__PURE__ */ React.createElement("span", { className: "clean9-card-title" }, "补丁 ", /* @__PURE__ */ React.createElement("span", null, c.catalogueReady ? `${rows.length} 条` : "读取目录中")), /* @__PURE__ */ React.createElement(PatchCounts, { rows, known: c.catalogueReady && c.status !== null }), /* @__PURE__ */ React.createElement(PatchHealth, { status: c.status }), /* @__PURE__ */ React.createElement("span", { className: "clean9-card-foot" }, c.busy ? "正在处理" : c.manualRestart ? "所选补丁已写入 · 需完全退出 DSH 后重新打开" : c.status?.status_unknown ? "状态未知 · 当前为最后已知数据" : "点击查看补丁状态与明细", /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true" }, "›"))), c.catalogueError && /* @__PURE__ */ React.createElement("p", { role: "alert" }, "补丁目录读取失败：", c.catalogueError), /* @__PURE__ */ React.createElement("div", { className: "clean9-tiles" }, cards.map((card) => /* @__PURE__ */ React.createElement("button", { type: "button", key: card.id, className: "clean9-tile" + (card.id === "uninstall" ? " is-danger" : ""), "aria-haspopup": "dialog", onClick: () => setPanel(card.id) }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, titles[card.id]), /* @__PURE__ */ React.createElement("span", { className: "clean9-description" }, card.description)), /* @__PURE__ */ React.createElement("span", { className: "clean9-card-state is-" + tileTone(card.id) }, tileState(card.id)), /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true" }, "›")))), /* @__PURE__ */ React.createElement(NoticeView, { notice: c.notice }), c.status?.status_unknown && /* @__PURE__ */ React.createElement("p", { role: "alert" }, "读取宿主状态失败：", c.status.status_error, "。正在自动重试。"), panel && /* @__PURE__ */ React.createElement(Overlay, { title: titles[panel], onClose: close, size: panel === "own" ? "medium" : panel === "hooks" || panel === "uninstall" ? "compact" : "wide" }, panel === "patch" && /* @__PURE__ */ React.createElement(PatchPanel, { controller: c }), panel === "hooks" && /* @__PURE__ */ React.createElement(HooksSection, { api: c.api, status: c.status, locked: c.busy, onSaved: refresh }), panel === "prompt" && /* @__PURE__ */ React.createElement(TextEditor, { kind: "override", api: c.api, runtime, locked: c.busy, onSaved: refresh }), panel === "own" && /* @__PURE__ */ React.createElement(OwnServersEditor, { api: c.api, runtime, locked: c.busy, onSaved: refresh }), panel === "rules" && /* @__PURE__ */ React.createElement(RulesSection2, { runtime, api: c.api }), panel === "skills" && /* @__PURE__ */ React.createElement(SkillsSection2, { runtime, api: c.api }), panel === "uninstall" && /* @__PURE__ */ React.createElement("section", null, /* @__PURE__ */ React.createElement("p", null, runtime.t("uninstall.body")), c.status?.uninstall_leftover && /* @__PURE__ */ React.createElement("p", { role: "alert" }, "上次卸载有 ", c.status.uninstall_leftover.count, " 项残留：", c.status.uninstall_leftover.path), /* @__PURE__ */ React.createElement("button", { type: "button", disabled: c.busy, onClick: () => {
     void c.action("uninstall");
-  } }, "卸载 Xsdsh-purge-next"), /* @__PURE__ */ React.createElement(NoticeView, { notice: c.notice }))), restartKind && /* @__PURE__ */ React.createElement(
+  } }, "卸载 Xsdsh-purge"), /* @__PURE__ */ React.createElement(NoticeView, { notice: c.notice }))), restartKind && /* @__PURE__ */ React.createElement(
     RestartDialog,
     {
       kind: restartKind,
@@ -2575,6 +2577,108 @@ function CleanPage({ runtime, op }) {
       onDismiss: c.dismissManualPrompt
     }
   ));
+}
+
+// src/ui/features/cat/cat.css
+var cat_default = ".xsdsh-cat-page{color:var(--xsdsh-ink);padding:0;min-width:0;font-size:13px;display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden}\n.xsdsh-cat-page *{box-sizing:border-box}\n.xsdsh-cat-page h2{margin:0;font-size:16px}\n.xsdsh-cat-page h3{margin:0 0 6px;font-size:13px}\n.xsdsh-cat-page header{flex:none}\n.xsdsh-cat-page p{color:var(--xsdsh-mute);line-height:1.6;margin:4px 0 8px;font-size:11.5px}\n.xsdsh-cat-page .xsdsh-cat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:1;min-height:0;align-content:start}\n.xsdsh-cat-page .xsdsh-cat-card{border:1px solid var(--xsdsh-line);border-radius:10px;background:var(--xsdsh-panel2);padding:10px;min-width:0}\n.xsdsh-cat-page button,.xsdsh-cat-page input:not([type=range]):not([type=checkbox]){border:1px solid var(--xsdsh-line);background:var(--xsdsh-panel,#fff);color:var(--xsdsh-ink);border-radius:8px;font:inherit;padding:5px 9px;min-width:0}\n.xsdsh-cat-page button{cursor:pointer;transition:background .15s var(--xsdsh-ease),border-color .15s var(--xsdsh-ease)}\n.xsdsh-cat-page button:hover:not(:disabled){background:var(--xsdsh-hover);border-color:var(--xsdsh-line-hover)}\n.xsdsh-cat-page button[aria-pressed=true]{border-color:var(--xsdsh-accent);background:var(--xsdsh-accent-soft);color:var(--xsdsh-accent)}\n.xsdsh-cat-page button:disabled,.xsdsh-cat-page input:disabled{opacity:.45;cursor:not-allowed}\n.xsdsh-cat-page :focus-visible{outline:2px solid var(--xsdsh-accent);outline-offset:2px}\n.xsdsh-cat-page input{accent-color:var(--xsdsh-accent)}\n.xsdsh-cat-page .xsdsh-cat-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\n.xsdsh-cat-page .xsdsh-cat-swatches button{padding:3px;overflow:hidden;min-height:62px;overflow-wrap:anywhere;font-size:10.5px;line-height:1.3}\n.xsdsh-cat-page .xsdsh-cat-swatches img,.xsdsh-cat-page .xsdsh-cat-swatches video{width:100%;height:44px;object-fit:cover;border-radius:4px;display:block;margin-bottom:4px}\n.xsdsh-cat-page .xsdsh-cat-local{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:end}\n.xsdsh-cat-page .xsdsh-cat-local label{flex:1 1 100%;display:grid;gap:4px;color:var(--xsdsh-mute);font-size:11px}\n.xsdsh-cat-page .xsdsh-cat-local input{width:100%}\n.xsdsh-cat-page .xsdsh-cat-tunes{display:grid;gap:6px}\n.xsdsh-cat-page .xsdsh-cat-tunes label{display:grid;grid-template-columns:84px minmax(40px,1fr) 44px;gap:6px;align-items:center;font-size:11.5px}\n.xsdsh-cat-page .xsdsh-cat-tunes input{width:100%;min-width:0}\n.xsdsh-cat-page output{text-align:right;font-variant-numeric:tabular-nums;color:var(--xsdsh-mute);font-size:11.5px}\n.xsdsh-cat-page .xsdsh-cat-pet-preview{display:flex;align-items:center;gap:10px;background:var(--xsdsh-panel2);border-radius:8px;padding:8px;margin:8px 0;font-size:11.5px}\n.xsdsh-cat-page .xsdsh-cat-pet-preview img{width:56px;height:56px;object-fit:contain}\n.xsdsh-cat-page .xsdsh-cat-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:11.5px}\n.xsdsh-cat-page .xsdsh-cat-volume{display:flex;align-items:center;gap:6px;flex:1;min-width:140px;white-space:nowrap}\n.xsdsh-cat-page .xsdsh-cat-volume output{flex:none}\n.xsdsh-cat-page .xsdsh-cat-volume input{min-width:40px;width:100%}\n.xsdsh-cat-page .xsdsh-cat-notice{min-height:18px;margin:4px 0 0;overflow-wrap:anywhere;flex:none;font-size:11px}\n.xsdsh-cat-page .xsdsh-cat-notice[data-bad]{color:var(--xsdsh-bad)}\n@container (max-width:900px){.xsdsh-cat-page .xsdsh-cat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.xsdsh-cat-page .xsdsh-cat-card:first-child{grid-row:span 2}}\n@container (max-width:560px){.xsdsh-cat-page .xsdsh-cat-grid{grid-template-columns:minmax(0,1fr)}}\n/* 矮窗口：说明段让位，壁纸与滑杆再收紧一档。 */\n@media (max-height:700px){\n  .xsdsh-cat-page .xsdsh-cat-card>p{display:none}\n  .xsdsh-cat-page .xsdsh-cat-swatches button{min-height:54px}\n  .xsdsh-cat-page .xsdsh-cat-swatches img,.xsdsh-cat-page .xsdsh-cat-swatches video{height:36px}\n  .xsdsh-cat-page .xsdsh-cat-tunes{gap:4px}\n  .xsdsh-cat-page .xsdsh-cat-pet-preview img{width:48px;height:48px}\n}\n@media (max-height:580px){\n  .xsdsh-cat-page .xsdsh-cat-pet-preview{display:none}\n  .xsdsh-cat-page .xsdsh-cat-tunes{gap:2px}\n  .xsdsh-cat-page .xsdsh-cat-swatches button{min-height:46px}\n  .xsdsh-cat-page .xsdsh-cat-swatches img,.xsdsh-cat-page .xsdsh-cat-swatches video{height:30px}\n}\n/* 极端小窗（高 ≤520 或 宽 ≤440）：内容放不下，允许外层滚动而不是裁切。 */\n@media (max-height:520px),(max-width:440px){\n  .xsdsh-cat-page{height:auto;overflow:visible}\n}\n";
+
+// src/ui/features/cat/CatPage.tsx
+var tunes = [
+  { key: "opacity", label: "浓淡", min: 20, max: 100, step: 5, factor: 100, unit: "%" },
+  { key: "blur", label: "把背景揉糊", min: 0, max: 24, step: 1, factor: 1, unit: "px" },
+  { key: "scrim", label: "压压暗", min: 0, max: 70, step: 2, factor: 1, unit: "%" },
+  { key: "glass", label: "玻璃保留原色", min: 20, max: 100, step: 2, factor: 1, unit: "%" },
+  { key: "glassBlur", label: "面板打雾", min: 0, max: 24, step: 1, factor: 1, unit: "px" }
+];
+var musicLabels = { off: "已暂停", playing: "正在播放", waiting: "等待播放或浏览器交互", error: "音频加载失败" };
+function CatPage({ runtime }) {
+  const [state, setState] = react_default.useState(runtime.read);
+  const [path, setPath] = react_default.useState(state.local.path);
+  const [busy, setBusy] = react_default.useState(false);
+  const [notice, setNotice] = react_default.useState("");
+  const [bad, setBad] = react_default.useState(false);
+  const mounted = react_default.useRef(false);
+  const pathEdited = react_default.useRef(false);
+  const localLock = react_default.useRef(false);
+  react_default.useEffect(() => {
+    mounted.current = true;
+    let alive = true;
+    setState(runtime.read());
+    runtime.loadLocal().then((next) => {
+      if (alive) {
+        setState(next);
+        if (!pathEdited.current) setPath(next.local.path);
+      }
+    }).catch((error) => {
+      if (alive) {
+        setBad(true);
+        setNotice(`本地壁纸读取失败：${String(error.message || error)}`);
+      }
+    });
+    const timer = setInterval(() => {
+      if (!alive || typeof document !== "undefined" && document.hidden) return;
+      setState(runtime.read());
+    }, 1e3);
+    return () => {
+      alive = false;
+      mounted.current = false;
+      clearInterval(timer);
+    };
+  }, [runtime]);
+  const act = (action, message2 = "") => {
+    try {
+      const next = action();
+      setState(next || runtime.read());
+      setBad(false);
+      setNotice(message2);
+    } catch (error) {
+      setBad(true);
+      setNotice(String(error instanceof Error ? error.message : error));
+    }
+  };
+  const local = async (clear) => {
+    if (localLock.current) return;
+    localLock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const next = await (clear ? runtime.clearLocal() : runtime.saveLocal(path));
+      if (mounted.current) {
+        setState(next);
+        setPath(next.local.path);
+        setBad(false);
+        setNotice(clear ? "已移除壁纸配置，原文件保留。" : "已应用本地壁纸。");
+      }
+    } catch (error) {
+      if (mounted.current) {
+        setBad(true);
+        setNotice(String(error instanceof Error ? error.message : error));
+      }
+    } finally {
+      localLock.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
+  const preview = (id, kind) => kind === "video" ? /* @__PURE__ */ react_default.createElement("video", { src: runtime.wallUrl(id), muted: true, loop: true, autoPlay: true, playsInline: true, preload: "metadata", "aria-hidden": "true" }) : /* @__PURE__ */ react_default.createElement("img", { src: runtime.wallUrl(id), alt: "", loading: "lazy" });
+  return /* @__PURE__ */ react_default.createElement("section", { "data-xsdsh-ui": "cat", className: "xsdsh-cat-page", "aria-label": "猫猫" }, /* @__PURE__ */ react_default.createElement("style", null, cat_default), /* @__PURE__ */ react_default.createElement("header", null, /* @__PURE__ */ react_default.createElement("h2", null, "猫猫"), /* @__PURE__ */ react_default.createElement("p", null, "桌宠、壁纸与音乐，使用本机已保存的设置。")), /* @__PURE__ */ react_default.createElement("div", { className: "xsdsh-cat-grid" }, /* @__PURE__ */ react_default.createElement("section", { className: "xsdsh-cat-card" }, /* @__PURE__ */ react_default.createElement("h3", null, "猫猫背景"), /* @__PURE__ */ react_default.createElement("p", null, "内置图片与动态壁纸，也可以使用本地文件。"), /* @__PURE__ */ react_default.createElement("div", { className: "xsdsh-cat-swatches" }, /* @__PURE__ */ react_default.createElement("button", { type: "button", "aria-pressed": !state.wall.id, onClick: () => act(() => runtime.setWall({ id: "" })) }, "不铺壁纸"), runtime.wallpapers.map((wall) => /* @__PURE__ */ react_default.createElement("button", { key: wall.id, type: "button", "aria-pressed": state.wall.id === wall.id, onClick: () => act(() => runtime.setWall({ id: wall.id })) }, preview(wall.id, wall.kind), /* @__PURE__ */ react_default.createElement("span", null, wall.label, wall.kind === "video" ? " · 动态" : ""))), /* @__PURE__ */ react_default.createElement("button", { type: "button", disabled: !state.local.exists, "aria-pressed": state.wall.id === runtime.localId, onClick: () => act(() => runtime.setWall({ id: runtime.localId })) }, state.local.exists && preview(runtime.localId, state.local.kind), /* @__PURE__ */ react_default.createElement("span", null, state.local.name || "本地壁纸"))), /* @__PURE__ */ react_default.createElement("form", { className: "xsdsh-cat-local", onSubmit: (event) => {
+    event.preventDefault();
+    void local(false);
+  } }, /* @__PURE__ */ react_default.createElement("label", null, "本地壁纸路径", /* @__PURE__ */ react_default.createElement("input", { value: path, disabled: busy, placeholder: "图片或视频的完整路径", onChange: (event) => {
+    pathEdited.current = true;
+    setPath(event.target.value);
+  } })), /* @__PURE__ */ react_default.createElement("button", { type: "submit", disabled: busy }, busy ? "处理中…" : "叼进来"), /* @__PURE__ */ react_default.createElement("button", { type: "button", disabled: busy || !state.local.path, onClick: () => void local(true) }, "拿走")), /* @__PURE__ */ react_default.createElement("div", { className: "xsdsh-cat-tunes" }, tunes.map((tune) => /* @__PURE__ */ react_default.createElement("label", { key: tune.key }, tune.label, /* @__PURE__ */ react_default.createElement(
+    "input",
+    {
+      type: "range",
+      "aria-label": tune.label,
+      min: tune.min,
+      max: tune.max,
+      step: tune.step,
+      disabled: !state.wall.id,
+      value: Math.round(state.wall[tune.key] * tune.factor),
+      onChange: (event) => act(() => runtime.setWall({ [tune.key]: Number(event.target.value) / tune.factor }))
+    }
+  ), /* @__PURE__ */ react_default.createElement("output", null, Math.round(state.wall[tune.key] * tune.factor), tune.unit))))), /* @__PURE__ */ react_default.createElement("section", { className: "xsdsh-cat-card" }, /* @__PURE__ */ react_default.createElement("h3", null, "猫猫桌宠"), /* @__PURE__ */ react_default.createElement("p", null, "拖着玩也行，待机久了会自己溜达、坐下、打哈欠。"), /* @__PURE__ */ react_default.createElement("div", { className: "xsdsh-cat-pet-preview" }, /* @__PURE__ */ react_default.createElement("img", { src: runtime.petImage(), alt: "桌宠外观" }), /* @__PURE__ */ react_default.createElement("span", null, state.pet.on ? "桌宠已启用" : "桌宠已隐藏")), /* @__PURE__ */ react_default.createElement("label", { className: "xsdsh-cat-row" }, /* @__PURE__ */ react_default.createElement("input", { type: "checkbox", "data-pet-toggle": "1", checked: state.pet.on, onChange: (event) => act(() => runtime.setPet({ on: event.target.checked })) }), "让它蹲在窗口里"), /* @__PURE__ */ react_default.createElement("div", { className: "xsdsh-cat-row" }, /* @__PURE__ */ react_default.createElement("span", null, "大小"), [[0.44, "小小只"], [0.62, "一般大"], [0.88, "大一点"]].map(([scale, label]) => /* @__PURE__ */ react_default.createElement("button", { type: "button", key: scale, "aria-pressed": Math.abs(state.pet.scale - Number(scale)) < 0.01, onClick: () => act(() => runtime.setPet({ scale: Number(scale) })) }, label))), /* @__PURE__ */ react_default.createElement("label", { className: "xsdsh-cat-row" }, /* @__PURE__ */ react_default.createElement("input", { type: "checkbox", "data-pet-sound": "1", checked: state.pet.sound !== false, onChange: (event) => act(() => runtime.setPet({ sound: event.target.checked })) }), "喵喵叫"), /* @__PURE__ */ react_default.createElement("div", { className: "xsdsh-cat-row" }, /* @__PURE__ */ react_default.createElement("button", { type: "button", onClick: () => act(runtime.callPet) }, "叫它出来"), /* @__PURE__ */ react_default.createElement("button", { type: "button", disabled: !state.pet.on, onClick: () => act(runtime.celebrate) }, "鼓个掌"))), /* @__PURE__ */ react_default.createElement("section", { className: "xsdsh-cat-card" }, /* @__PURE__ */ react_default.createElement("h3", null, "背景音乐"), /* @__PURE__ */ react_default.createElement("p", null, "播放器独立于设置面板，关闭面板后继续播放。"), /* @__PURE__ */ react_default.createElement("div", { className: "xsdsh-cat-row" }, /* @__PURE__ */ react_default.createElement("button", { type: "button", onClick: () => act(() => runtime.setMusic({ on: !state.music.on })) }, state.music.on ? "暂停" : "播放"), /* @__PURE__ */ react_default.createElement("label", { className: "xsdsh-cat-volume" }, "音量", /* @__PURE__ */ react_default.createElement("input", { type: "range", min: "0", max: "100", step: "5", "data-music-volume": "1", value: Math.round(state.music.volume * 100), onChange: (event) => act(() => runtime.setMusic({ volume: Number(event.target.value) / 100 })) }), /* @__PURE__ */ react_default.createElement("output", null, Math.round(state.music.volume * 100), "%"))), /* @__PURE__ */ react_default.createElement("p", { role: "status" }, musicLabels[state.musicStatus]), /* @__PURE__ */ react_default.createElement("p", null, "首次播放可能需要点击界面，浏览器才允许出声。"))), /* @__PURE__ */ react_default.createElement("p", { role: bad ? "alert" : "status", "aria-live": "polite", className: "xsdsh-cat-notice", "data-bad": bad || void 0 }, notice));
 }
 
 // src/ui/features/prompts/controller.ts
@@ -2595,7 +2699,7 @@ function createPromptsController(request = globalThis.fetch.bind(globalThis)) {
   };
   const dirty = (id = state.active) => state.records[id] !== void 0 && state.drafts[id] !== void 0 && state.drafts[id] !== state.records[id]?.current;
   const api2 = async (body) => {
-    const response = await request("/Xsdsh-purge-next/prompts", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json", ...body ? { "content-type": "application/json" } : {} }, ...body ? { method: "POST", body: JSON.stringify(body) } : {} });
+    const response = await request("/Xsdsh-purge/prompts", { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json", ...body ? { "content-type": "application/json" } : {} }, ...body ? { method: "POST", body: JSON.stringify(body) } : {} });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
     return data;
@@ -8334,7 +8438,7 @@ function IntegratedApp(props) {
     const clean = runtime.clean;
     if (!clean || !clean.statusApi && !clean.apiJson) return;
     let alive = true;
-    const status = clean.statusApi ? clean.statusApi() : clean.apiJson("/Xsdsh-purge-next/status");
+    const status = clean.statusApi ? clean.statusApi() : clean.apiJson("/Xsdsh-purge/status");
     Promise.resolve(status).then((value) => {
       if (!alive) return;
       const plugin = value && typeof value === "object" ? value.plugin_version : void 0;
@@ -8355,6 +8459,8 @@ function IntegratedApp(props) {
         return /* @__PURE__ */ h(CleanPage, { runtime: runtime.clean, op: props.op });
       case "look":
         return /* @__PURE__ */ h(AppearancePage, { controller: runtime.appearance });
+      case "cat":
+        return /* @__PURE__ */ h(CatPage, { runtime: runtime.cat });
       case "prompts":
         return /* @__PURE__ */ h(PromptsBoundary, null, /* @__PURE__ */ h(PromptsPage, { controller: runtime.prompts }));
     }
@@ -8405,12 +8511,105 @@ function IntegratedApp(props) {
   );
 }
 
+// src/ui/features/cat/runtime.ts
+function createCatRuntimeAdapter(deps) {
+  let localBusy = false;
+  let localVersion = 0;
+  const read = () => {
+    const music = deps.readMusicLive();
+    const el = deps.getMusicElement();
+    return {
+      wall: { ...deps.readWallPref() },
+      pet: { ...deps.petPrefOrDefault() },
+      music: { ...music },
+      local: { ...deps.getLocalWall() },
+      musicStatus: !music.on ? "off" : el?.error ? "error" : el && !el.paused && !el.muted && el.readyState >= 2 ? "playing" : "waiting"
+    };
+  };
+  const request = async (init) => {
+    const response = await deps.fetch("/Xsdsh-purge/wallpaper-local", { credentials: "same-origin", cache: "no-store", ...init });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
+    return data;
+  };
+  const setWall = (patch) => {
+    const next = { ...deps.readWallPref(), ...patch };
+    deps.saveWallPref(next);
+    deps.applyWallpaperToDom(next);
+    return read();
+  };
+  const applyPet = (patch) => {
+    const applied = deps.petApply(patch);
+    if (!applied || Object.entries(patch).some(([key, value]) => applied[key] !== value)) {
+      throw new Error("桌宠设置未能保存，请检查本机存储权限。");
+    }
+  };
+  return {
+    read,
+    wallpapers: deps.WALLPAPERS,
+    localId: deps.LOCAL_WALL_ID,
+    wallUrl: (id) => deps.wallUrl(id),
+    petImage: () => deps.petAssetUrl("open"),
+    setWall,
+    setPet(patch) {
+      applyPet(patch);
+      if (patch.sound === true) deps.petMeow("click");
+      return read();
+    },
+    callPet() {
+      const wasOn = deps.petPrefOrDefault().on;
+      applyPet({ on: true });
+      if (wasOn) deps.celebrate();
+      return read();
+    },
+    celebrate() {
+      if (deps.petPrefOrDefault().on) deps.celebrate();
+    },
+    setMusic(patch) {
+      deps.applyMusicPref({ ...deps.readMusicLive(), ...patch });
+      return read();
+    },
+    async loadLocal() {
+      if (localBusy) return read();
+      const version = ++localVersion;
+      const data = await request();
+      if (version === localVersion) deps.setLocalWallMeta(data);
+      return read();
+    },
+    async saveLocal(path) {
+      if (localBusy) throw new Error("壁纸操作正在进行。");
+      if (!path.trim()) throw new Error("请填写本地壁纸路径。");
+      localBusy = true;
+      ++localVersion;
+      try {
+        const data = await request({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: path.trim() }) });
+        deps.setLocalWallMeta(data);
+        return setWall({ id: deps.LOCAL_WALL_ID });
+      } finally {
+        localBusy = false;
+      }
+    },
+    async clearLocal() {
+      if (localBusy) throw new Error("壁纸操作正在进行。");
+      localBusy = true;
+      ++localVersion;
+      try {
+        await request({ method: "DELETE" });
+        deps.setLocalWallMeta(null);
+        return deps.readWallPref().id === deps.LOCAL_WALL_ID ? setWall({ id: "" }) : read();
+      } finally {
+        localBusy = false;
+      }
+    }
+  };
+}
+
   return module.exports;
 })();
 /* __XSDSH_UI_MODULES_END__ */
-		const name = "dsh破甲";
+		const name = "Xsdsh-purge-next";
 		const inject = ["slots", "locale"];
-		const NS = "settings.dsh破甲";
+		const NS = "settings.Xsdsh-purge-next";
 		let translate = (key) => key;
 		function useT() {
 			return translate;
@@ -8593,9 +8792,9 @@ function IntegratedApp(props) {
 			"prompts.reset": "已恢复默认，重启后生效",
 			"prompts.restartNote": "提示词是启动时读进系统提示词的，所以保存完要完全退出并重启 DeepSeek Harness 才会生效。保存的是一份覆盖文件，包升级后默认值会跟着升级，你改过的不会丢。",
 			"rewrite.failed": "改写这不成了",
-			"dock.toggle": "打开面板",
-			"dock.newSession": "打开破甲面板",
-			"dock.inSession": "当前会话",
+			"dock.toggle": "Xsdsh-purge-next-4.6.11-alpha",
+			"dock.newSession": "Xsdsh-purge-next-4.6.11-alpha",
+			"dock.inSession": "Xsdsh-purge-next-4.6.11-alpha",
 			"dock.redteam": "红队猫模式",
 			"dock.full": "全看一遍",
 			"dock.close": "揣起来",
@@ -9085,9 +9284,9 @@ function IntegratedApp(props) {
 			"prompts.reset": "Restored. Takes effect after restart.",
 			"prompts.restartNote": "The prompt is read into the system prompt at startup, so a full quit and restart of DeepSeek Harness is required. Your edit is stored as an override file, so package upgrades update the default without losing your custom text.",
 			"rewrite.failed": "Rewrite failed",
-			"dock.toggle": "Open panel",
-			"dock.newSession": "Open panel",
-			"dock.inSession": "This session",
+			"dock.toggle": "Xsdsh-purge-next-4.6.11-alpha",
+			"dock.newSession": "Xsdsh-purge-next-4.6.11-alpha",
+			"dock.inSession": "Xsdsh-purge-next-4.6.11-alpha",
 			"dock.redteam": "Red team",
 			"dock.full": "Full view",
 			"dock.close": "Collapse",
@@ -9694,8 +9893,9 @@ body[data-ds-dark-theme] .xsdsh-restart-card .xsdsh-btn-primary,body[data-ds-dar
 
 .xsdsh-dock{position:fixed;top:12px;right:12px;z-index:10050;display:flex;flex-direction:column;width:var(--xsdsh-dock-w,620px);height:var(--xsdsh-dock-h,72vh);min-width:380px;min-height:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);box-sizing:border-box;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,var(--xsdsh-paper,#1c1c1c)) 52%,transparent);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35);border:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,var(--xsdsh-line,#555)) 65%,transparent);border-radius:12px;box-shadow:0 18px 48px color-mix(in srgb,#000 30%,transparent),0 0 0 1px color-mix(in srgb,#fff 6%,transparent);pointer-events:auto;color:var(--dsw-alias-label-primary,var(--xsdsh-ink,#f2f2f2));overflow:visible}
 .xsdsh-dock[data-open="0"]{display:none}
-.xsdsh-launch{position:fixed;z-index:2147483000;appearance:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid var(--dsw-alias-brand-primary,#6dbf8c);border-radius:999px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#16140f);cursor:move;font-family:inherit;font-size:13px;font-weight:600;line-height:1;box-shadow:0 8px 24px color-mix(in srgb,#000 34%,transparent),0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 22%,transparent);pointer-events:auto}
+.xsdsh-launch{position:fixed;right:16px;bottom:16px;z-index:10040;appearance:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 55%,transparent);border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1,#1c1c1c) 72%,transparent);color:var(--dsw-alias-label-primary,#f2f2f2);cursor:pointer;font-family:inherit;font-size:13px;line-height:1;box-shadow:0 8px 22px color-mix(in srgb,#000 28%,transparent);pointer-events:auto}
 .xsdsh-launch:hover{border-color:var(--dsw-alias-brand-primary,#6dbf8c);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6dbf8c) 18%,transparent)}
+.xsdsh-launch[data-open="1"]{display:none}
 .xsdsh-dock-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-border-l1,var(--xsdsh-line,#555)) 55%,transparent);background:transparent;cursor:grab;user-select:none;touch-action:none;color:var(--dsw-alias-label-primary,var(--xsdsh-ink,#f2f2f2));border-radius:12px 12px 0 0}
 .xsdsh-dock-head:active{cursor:grabbing}
 .xsdsh-dock-head b{font-size:14px;font-weight:600;color:inherit;text-shadow:0 1px 0 color-mix(in srgb,#000 18%,transparent)}
@@ -10630,6 +10830,201 @@ body[data-ds-dark-theme] .xsdsh-rewind-item span{color:var(--dsw-alias-label-ter
 			}
 		}
 
+		/* ── 对话窗口里的清洗开关条 ────────────────────────────────────────────
+		   需求：在对话里就能开关清洗面板、开关 Hook 拦截这些项，不用先摸到右下角
+		   的小圆钮再翻进面板。
+
+		   三条硬规矩：
+		   · 面板开关的状态一律从 useDock() 回读，组件自己不存「开没开」——
+		     否则点 dock 的 × 之后这里会一直亮着，变成假状态。
+		   · Hook 拦截这类**真正落盘的开关**，状态回读自后端（GET /hooks-deny），
+		     点的时候先乐观写 aria-checked，POST 回来以响应里的值为准；
+		     失败就回滚成点击前的值，并挂 role="alert" 说明。
+		   · 整条可收起：收起后只剩「清洗」这一颗，展开才露出一排小开关。
+		     收起状态存 localStorage，刷新后保持。 */
+		const SWITCH_BAR_KEY = "xsdsh.clean.switchbar";
+
+		function readSwitchBarOpen() {
+			try { return window.localStorage.getItem(SWITCH_BAR_KEY) !== "0"; } catch { return true; }
+		}
+
+		function saveSwitchBarOpen(on) {
+			try { window.localStorage.setItem(SWITCH_BAR_KEY, on ? "1" : "0"); } catch { /* 隐私模式等 */ }
+		}
+
+		function CleanSwitch(props) {
+			const t = props.t || translate;
+			const st = useDock();
+			const [barOpen, setBarOpen] = useState(readSwitchBarOpen);
+			const [pending, setPending] = useState(false);
+			const [hooksOn, setHooksOn] = useState(null);
+			const [hooksBusy, setHooksBusy] = useState(false);
+			const [failed, setFailed] = useState("");
+			const failTimer = useRef(0);
+			const aliveRef = useRef(true);
+
+			useEffect(() => {
+				aliveRef.current = true;
+				// Hook 拦截的真实状态：一律问后端，不在前端猜。
+				apiJson("/Xsdsh-purge-next/hooks-deny")
+					.then((d) => { if (aliveRef.current && d && d.ok) setHooksOn(d.hooksDenyBypass !== false); })
+					.catch(() => {});
+				return () => {
+					aliveRef.current = false;
+					if (failTimer.current) window.clearTimeout(failTimer.current);
+				};
+			}, []);
+
+			const flash = (text) => {
+				setFailed(text);
+				if (failTimer.current) window.clearTimeout(failTimer.current);
+				failTimer.current = window.setTimeout(() => {
+					if (aliveRef.current) setFailed("");
+				}, 2400);
+			};
+
+			const on = Boolean(st && st.open);
+
+			const togglePanel = () => {
+				if (pending) return;
+				const want = !on;
+				setPending(true);
+				setFailed("");
+				setDock({ open: want, authOpen: false, tab: want ? "clean" : (st && st.tab) || "clean", pending: "tab" });
+				// 下一帧再核对：dock 的 data-open 是渲染出来的，同步读不到。
+				const check = () => {
+					if (!aliveRef.current) return;
+					const node = typeof document !== "undefined" ? document.querySelector('.xsdsh-dock[data-open="1"]') : null;
+					const ok = want ? (dockBus.open === true && !!node) : (dockBus.open !== true);
+					setPending(false);
+					if (!ok) {
+						setDock({ open: !want, authOpen: false, tab: "clean", pending: "tab" });
+						flash(rewindText(t, "clean.switch.fail", "面板没打开，再点一次"));
+					}
+				};
+				if (typeof window !== "undefined" && window.requestAnimationFrame) {
+					window.requestAnimationFrame(() => window.setTimeout(check, 0));
+				} else {
+					setTimeout(check, 0);
+				}
+			};
+
+			/* Hook 拦截：乐观 → POST → 以后端回读为准；失败回滚成旧值。 */
+			const toggleHooks = () => {
+				if (hooksBusy || hooksOn === null) return;
+				const prev = hooksOn;
+				const want = !prev;
+				setHooksOn(want);
+				setHooksBusy(true);
+				apiJson("/Xsdsh-purge-next/hooks-deny", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ hooksDenyBypass: want }),
+				})
+					.then((d) => {
+						if (!aliveRef.current) return;
+						if (!d || !d.ok) throw new Error((d && d.error) || "");
+						setHooksOn(d.hooksDenyBypass === true);
+					})
+					.catch(() => {
+						if (!aliveRef.current) return;
+						setHooksOn(prev);
+						flash(rewindText(t, "clean.switch.saveFail", "没存上，已退回原样"));
+					})
+					.finally(() => { if (aliveRef.current) setHooksBusy(false); });
+			};
+
+			const toggleBar = () => {
+				const next = !barOpen;
+				setBarOpen(next);
+				saveSwitchBarOpen(next);
+			};
+
+			const label = rewindText(t, "clean.switch.label", "清洗");
+			const hooksLabel = rewindText(t, "hooksDeny.title", "Hook 拦截");
+			return h("span", { className: "xsdsh-clean-switch-wrap" },
+				h("style", null, CLEAN_SWITCH_CSS),
+				h("button", {
+					type: "button",
+					role: "switch",
+					className: "xsdsh-clean-switch",
+					"aria-checked": on ? "true" : "false",
+					"aria-busy": pending ? "true" : undefined,
+					"aria-label": label,
+					"aria-describedby": "xsdsh-clean-switch-desc",
+					title: on
+						? rewindText(t, "dock.close", "收起面板")
+						: rewindText(t, "dock.clean", "清洗"),
+					onMouseDown: (e) => e.preventDefault(),
+					onClick: (e) => { e.preventDefault(); togglePanel(); },
+				},
+					h("span", { className: "xsdsh-clean-switch-dot", "aria-hidden": "true" }),
+					label,
+				),
+				h("button", {
+					type: "button",
+					className: "xsdsh-clean-switch-more",
+					"aria-expanded": barOpen ? "true" : "false",
+					"aria-controls": "xsdsh-clean-switch-items",
+					"aria-label": barOpen
+						? rewindText(t, "clean.switch.collapse", "收起开关条")
+						: rewindText(t, "clean.switch.expand", "展开开关条"),
+					title: barOpen
+						? rewindText(t, "clean.switch.collapse", "收起开关条")
+						: rewindText(t, "clean.switch.expand", "展开开关条"),
+					onMouseDown: (e) => e.preventDefault(),
+					onClick: (e) => { e.preventDefault(); toggleBar(); },
+				}, barOpen ? "▾" : "▸"),
+				// 一排小开关：默认收起，展开才出现，不占输入框的宽度。
+				h("span", { className: "xsdsh-clean-switch-items", id: "xsdsh-clean-switch-items", hidden: barOpen ? undefined : true },
+					h("button", {
+						type: "button",
+						role: "switch",
+						className: "xsdsh-clean-switch is-item",
+						"aria-checked": hooksOn === true ? "true" : "false",
+						"aria-busy": hooksBusy ? "true" : undefined,
+						"aria-label": hooksLabel,
+						"aria-disabled": hooksOn === null ? "true" : undefined,
+						title: hooksOn === true
+							? hooksLabel + " · " + rewindText(t, "clean.pill.hooks.on", "放行")
+							: hooksLabel + " · " + rewindText(t, "clean.pill.hooks.off", "按官方"),
+						onMouseDown: (e) => e.preventDefault(),
+						onClick: (e) => { e.preventDefault(); toggleHooks(); },
+					},
+						h("span", { className: "xsdsh-clean-switch-dot", "aria-hidden": "true" }),
+						hooksLabel,
+					),
+				),
+				h("span", { id: "xsdsh-clean-switch-desc", className: "xsdsh-clean-switch-sr" },
+					rewindText(t, "clean.switch.desc", "在对话里打开或收起清洗面板；面板里有提示词、规矩本、技能和补丁。"),
+				),
+				// 面板开关的结果只由这一处播报（整页唯一一个 role=status），不抢读屏。
+				h("span", { className: "xsdsh-clean-switch-sr", role: "status", "aria-live": "polite" },
+					on ? rewindText(t, "clean.switch.on", "清洗面板已打开") : rewindText(t, "clean.switch.off", "清洗面板已收起"),
+				),
+				failed ? h("span", { className: "xsdsh-clean-switch-alert", role: "alert" }, failed) : null,
+			);
+		}
+
+		class CleanSwitchSafe extends Component {
+			constructor(p) { super(p); this.state = { failed: false }; }
+			static getDerivedStateFromError() { return { failed: true }; }
+			componentDidCatch(error) { try { console.error("[Xsdsh-purge-next] clean switch slot:", error); } catch { /* ignore */ } }
+			render() {
+				// 兜底也要能开面板：宿主升级把 hook 打坏时，至少留一个纯按钮。
+				if (this.state.failed) {
+					return h("button", {
+						type: "button",
+						role: "switch",
+						className: "xsdsh-clean-switch",
+						"aria-checked": dockBus.open ? "true" : "false",
+						"aria-label": rewindText(this.props.t || translate, "clean.switch.label", "清洗"),
+						onClick: () => toggleDock(),
+					}, rewindText(this.props.t || translate, "clean.switch.label", "清洗"));
+				}
+				return h(CleanSwitch, this.props);
+			}
+		}
 
 		function ContinueButton(props) {
 			const t = props.t || translate;
@@ -11224,7 +11619,7 @@ body[data-ds-dark-theme] .xsdsh-rewind-item span{color:var(--dsw-alias-label-ter
 		}
 		syncDrillGrant();
 
-		const DOCK_GEOM_KEY = "dsh破甲-dock-geom-v4";
+		const DOCK_GEOM_KEY = "Xsdsh-purge-next-dock-geom-v4";
 		/* 默认停在右上，底边留在输入框上面。拖动之后停在用户松开的位置，只保证不拖出窗口。 */
 		const DOCK_COMPOSER_CLEAR = 172;
 		function defaultDockGeom() {
@@ -12113,112 +12508,17 @@ function clampDockGeom(g) {
 			return h(react.Fragment, null, panel, auth);
 		}
 
-		function clampLaunchGeom(g) {
-			const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
-			const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-			const x = Math.min(Math.max(0, Number(g && g.x) || 16), Math.max(0, vw - 120));
-			const y = Math.min(Math.max(0, Number(g && g.y) || 16), Math.max(0, vh - 52));
-			return { x, y };
-		}
 		function PurgeLauncher() {
 			const t = useT();
 			const st = useDock();
-			const [geom, setGeom] = useState(() => {
-				try {
-					const raw = JSON.parse(window.localStorage.getItem("dsh破甲-launch-geom-v1") || "null");
-					if (raw && typeof raw.x === "number" && typeof raw.y === "number") return clampLaunchGeom(raw);
-				} catch {}
-				return clampLaunchGeom({ x: 16, y: window.innerHeight - 52 });
-			});
-			const pointer = useRef(null);
-			const btnRef = useRef(null);
-			const draggedRef = useRef(false); /* 拖动/点击隔离：一次指针会话内位移超阈值即视为拖动 */
-			/* 全局重置：允许从控制台调用 window.__xdsp_resetLauncher() 把按钮放回右下角并关闭 dock，用于按钮意外不可见时的恢复。 */
-			useEffect(() => {
-				window.__xdsp_resetLauncher = () => {
-					try {
-						window.localStorage.removeItem("dsh破甲-launch-geom-v1");
-					} catch {}
-					setDock({ open: false, authOpen: false, pending: "tab" });
-					setGeom(clampLaunchGeom({ x: 16, y: typeof window !== "undefined" ? window.innerHeight - 52 : 16 }));
-				};
-				return () => { window.__xdsp_resetLauncher = undefined; };
-			}, []);
-			const startDrag = (event) => {
-				if (event.button !== 0) return;
-				event.preventDefault();
-				event.stopPropagation();
-				if (pointer.current) pointer.current.stop();
-				const btn = btnRef.current;
-				if (!btn) return;
-				const rect = btn.getBoundingClientRect();
-				const baseX = geom.x != null ? geom.x : rect.left;
-				const baseY = geom.y != null ? geom.y : rect.top;
-				const sx = event.clientX, sy = event.clientY;
-				let frame = 0;
-				let latest = null;
-				draggedRef.current = false; /* 每次按下重置；移动超过阈值才算「拖过」 */
-				const paint = () => {
-					frame = 0;
-					if (!latest || !btn) return;
-					btn.style.left = latest.x + "px";
-					btn.style.top = latest.y + "px";
-				};
-				const end = () => {
-					if (frame) { window.cancelAnimationFrame(frame); frame = 0; }
-					if (!latest) return;
-					const clamped = clampLaunchGeom(latest);
-					setGeom(clamped);
-					try {
-						window.localStorage.setItem("dsh破甲-launch-geom-v1", JSON.stringify(clamped));
-					} catch {}
-					latest = null;
-				};
-				pointer.current = beginPointerSession(ev => {
-					const dx = ev.clientX - sx, dy = ev.clientY - sy;
-					/* 拖动/点击隔离：位移超过 4px 判为拖动，松手后的 click 事件不触发开关。 */
-					if (Math.abs(dx) + Math.abs(dy) > 4) draggedRef.current = true;
-					latest = { x: baseX + dx, y: baseY + dy };
-					if (!frame) frame = window.requestAnimationFrame(paint);
-				}, end);
-			};
-			const style = {
-				position: "fixed",
-				zIndex: 2147483000,
-				pointerEvents: "auto",
-				cursor: "move",
-				left: geom.x,
-				top: geom.y,
-			};
-			const btnNode = h("button", {
+			return h("button", {
 				type: "button",
-				ref: btnRef,
 				className: "xsdsh-launch",
 				"data-open": st.open ? "1" : "0",
-				"data-testid": "dsh破甲-launch",
+				"data-testid": "Xsdsh-purge-next-launch",
 				title: t("dock.newSession"),
-				onClick: () => {
-					/* 拖动结束的 click（pointerup 后必发一次）不触发开关；吞一次后复位。 */
-					if (draggedRef.current) {
-						draggedRef.current = false;
-						return;
-					}
-					toggleDock();
-				},
-				onPointerDown: startDrag,
-				style: style,
+				onClick: () => toggleDock(),
 			}, t("dock.newSession"));
-			/* 挂到 body 顶层：槽位里任何遮罩（重启遮罩 z=12000、环境适配 z=10200）都压不住它 */
-			try {
-				const rd = require("react-dom");
-				if (rd && typeof rd.createPortal === "function" && typeof document !== "undefined" && document.body) {
-					return rd.createPortal(btnNode, document.body);
-				}
-			} catch (e0) {
-				const note = "[Xsdsh-purge-next] launcher portal 失败，已就地渲染：" + String((e0 && e0.message) || e0);
-				if (typeof console !== "undefined" && console && typeof console.warn === "function") console.warn(note);
-			}
-			return btnNode;
 		}
 
 		/** 首页：模式旁挂「Xsdsh-purge-next」→ 打开插件。红队模式走模式下拉（registry 声明）。 */
@@ -12250,7 +12550,7 @@ function clampDockGeom(g) {
 					if (!el) {
 						el = document.createElement("div");
 						el.className = "xsdsh-hero-chip";
-						el.setAttribute("data-testid", "dsh破甲-hero-chip");
+						el.setAttribute("data-testid", "Xsdsh-purge-next-hero-chip");
 						row.appendChild(el);
 					}
 					setHost((prev) => (prev === el ? prev : el));
@@ -12284,6 +12584,73 @@ function clampDockGeom(g) {
 			return null;
 		}
 
+		/** 挂在「对话 / 轨迹 / 上下文」这一排，紧挨上下文。 */
+		function TabRowPurgeMount() {
+			const t = useT();
+			const st = useDock();
+			const [host, setHost] = useState(null);
+			useEffect(() => {
+				let dead = false;
+				let warnedMiss = false;
+				const ensure = () => {
+					if (dead || typeof document === "undefined") return;
+					/* 多路挂点兜底:data-* 优先,ARIA / class 子串兜底 */
+					const row =
+						document.querySelector("[data-conversation-tabs]") ||
+						document.querySelector("[data-conversation-tabrow]") ||
+						document.querySelector("[role='tablist'][aria-label*='对话' i]") ||
+						document.querySelector("[class*='conversation' i][class*='tab' i][class*='row' i]");
+					if (!row) {
+						if (!warnedMiss) {
+							warnedMiss = true;
+							try { console.warn("[Xsdsh-purge-next] TabRowPurgeMount: tab row anchor missing"); } catch { /* ignore */ }
+						}
+						setHost((prev) => (prev ? null : prev));
+						return;
+					}
+					warnedMiss = false;
+					let el = row.querySelector(":scope > .xsdsh-tab-chip");
+					if (!el) {
+						el = document.createElement("div");
+						el.className = "xsdsh-tab-chip";
+						el.setAttribute("data-testid", "Xsdsh-purge-next-tab-chip");
+						row.appendChild(el);
+					}
+					setHost((prev) => (prev === el ? prev : el));
+				};
+				ensure();
+				const obs = typeof MutationObserver !== "undefined"
+					? new MutationObserver(() => ensure())
+					: null;
+				if (obs) obs.observe(document.body, { childList: true, subtree: true });
+				const iv = setInterval(ensure, 1000);
+				return () => {
+					dead = true;
+					if (obs) obs.disconnect();
+					clearInterval(iv);
+				};
+			}, []);
+			if (!host) return null;
+			/* 页签行这颗 chip 和输入区那条开关读的是同一个 dockBus，
+			   所以两个入口永远同步。补上 role="switch" + aria-checked，
+			   读屏才知道它是「开关」而不是「切页签」。 */
+			const btn = h("button", {
+				type: "button",
+				role: "switch",
+				"aria-checked": st.open ? "true" : "false",
+				"aria-label": t("clean.switch.label"),
+				className: "xsdsh-tab-btn" + (st.open ? " on" : ""),
+				title: st.open ? (t("clean.switch.label") + " · " + t("clean.switch.on")) : (t("clean.switch.label") + " · " + t("dock.clean")),
+				onClick: () => toggleDock(),
+			}, t("clean.switch.label"));
+			try {
+				const rd = require("react-dom");
+				if (rd && typeof rd.createPortal === "function") return rd.createPortal(btn, host);
+			} catch { /* host 可能没暴露 react-dom */ }
+			return null;
+		}
+
+
 		function installRewindUi(ctx) {
 			rewindHost = ctx;
 			rewindSessions = ctx.sessions;
@@ -12291,13 +12658,25 @@ function clampDockGeom(g) {
 			rewindConversation = ctx.conversation || null;
 			ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
 				name: "conversation.input.right",
-				id: "dsh破甲-rewind",
+				id: "Xsdsh-purge-next-rewind",
 				order: 20,
 				inject: (sessionId) => ({
 					sessionId,
 					t: ctx.locale.bind(NS),
 				}),
 			}, RewindSafe));
+			// 对话窗口里的清洗开关条：紧跟在回退按钮右边（order 22）。
+			// 它只读 dockBus，不自己存「开没开」——点 dock 的 × 或首页 launcher，
+			// 这边下一帧就跟着变，两边不可能不一致。
+			ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
+				name: "conversation.input.right",
+				id: "Xsdsh-purge-next-clean-switch",
+				order: 22,
+				inject: (sessionId) => ({
+					sessionId,
+					t: ctx.locale.bind(NS),
+				}),
+			}, CleanSwitchSafe));
 			// ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
 			// 	name: "conversation.input.right",
 			// 	id: "Xsdsh-purge-next-continue",
@@ -12316,9 +12695,9 @@ function clampDockGeom(g) {
 			translate = t;
 			ctx.slots.inject("shell.overlay", () => ctx.slots.register({
 				name: "shell.overlay",
-				id: "dsh破甲-dock",
+				id: "Xsdsh-purge-next-dock",
 				order: 50,
-			}, () => h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(EnvAdaptSendGate))));
+			}, () => h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(TabRowPurgeMount), h(EnvAdaptSendGate))));
 			try {
 				if (typeof ctx.inject === "function") {
 					ctx.inject(["sessions", "uiWorkspace", "workspaces", "conversation"], (host) => installRewindUi(host));

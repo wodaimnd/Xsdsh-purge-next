@@ -53,6 +53,7 @@ import {
   normalizeLegacyNames,
   patchApplied,
   patchReplacements,
+  resolveLogicalAiBase,
   targetFiles,
 } from "../lib/core.js";
 import {
@@ -279,7 +280,35 @@ function readAsarPackageVersion(asarPath, raw, inner) {
   }
 }
 
-function readAsarHostVersion(asarPath, raw) {
+/* 宿主版本（rc.5 起三条候选，按权威度从高到低）：
+ *   1. `<aiBase>/dsh/package.json` —— 归档内 @deepseek-ai/dsh 的 version，
+ *      它就是 core 版本，与 dshTarget 同一坐标系（rc.5 实测 `0.2.2-rc.5`）；
+ *   2. `desktop-runtime.json` 的 `release.dshVersion` —— 桌面壳自己写的发行记录；
+ *   3. 归档根 `package.json` —— 老布局的兜底（rc.5 实测这个文件不是
+ *      Electron 应用包，可能没有 version，所以只能垫底）。
+ * 旧实现只认第 1 条的 `dsh/package.json`（多一层 `dsh/`）和第 3 条：rc.5 归档是扁平的
+ * （`node_modules/` 在根），前一条必然读空、后一条读到脏内容，于是版本变成空串、
+ * 条目 key 退化成 `desktop/`，`--host desktop/0.2.2-rc.5` 永远对不上。 */
+function readAsarHostVersion(asarPath, raw, aiBase) {
+  const adaptive = aiBase
+    ? readAsarPackageVersion(
+        asarPath, raw,
+        asarInnerPathsFor(asarPath, aiBase, ["dsh/package.json"])[0]?.inner || "",
+      )
+    : "";
+  if (adaptive) return adaptive;
+  const runtime = readAsarEntryBytes(asarPath, "desktop-runtime.json", raw);
+  let runtimeVersion = "";
+  if (runtime) {
+    try {
+      const parsed = JSON.parse(runtime.toString("utf8"));
+      const v = parsed?.release?.dshVersion;
+      if (v) runtimeVersion = String(v);
+    } catch {
+      runtimeVersion = ""; // 半截/未打包的 runtime 记录 → 视为缺失，继续降级到 package.json 候选
+    }
+  }
+  if (runtimeVersion) return runtimeVersion;
   return readAsarPackageVersion(asarPath, raw, "dsh/package.json")
     || readAsarPackageVersion(asarPath, raw, "package.json");
 }
@@ -327,9 +356,11 @@ function asarCandidateFiles(logicalBase, dshHome, asarPath) {
 /**
  * 从密封的 app.asar 读指纹。只读归档内条目；`.bak` / `.unpacked` 一律不碰。
  *
- * 逻辑 aiBase 用 sibling 规则：`<res>/app.asar` ↔ `<res>/app`，所以
- * `logicalBase = <res>/app/dsh/node_modules/@deepseek-ai`。`targetFiles()` 那套
- * 枚举完全不用改，`asarInnerPathsFor()` 负责把逻辑路径换算进归档。
+ * 逻辑 aiBase 用 sibling 规则：`<res>/app.asar` ↔ `<res>/app`。**层级由归档 header
+ * 决定**（`resolveLogicalAiBase`）：rc.4/rc.5 的 NEXT 归档是扁平的
+ * （`<root>/node_modules/@deepseek-ai`，没有 `dsh/`），老布局才是
+ * `<root>/dsh/node_modules/@deepseek-ai`。旧实现写死带 `dsh/` 的那条，于是对
+ * 扁平归档换算出来的 inner path 一条都不存在 → 全部补丁零命中、外壳补丁也读不到。
  *
  * @param {string} asarPath
  * @param {{dshHome?: string}} [options]
@@ -341,7 +372,8 @@ export function computeFingerprintFromAsar(asarPath, { dshHome } = {}) {
   if (!root.toLowerCase().endsWith(".asar")) throw new Error(`不是 .asar 文件：${asarPath}`);
   if (!existsSync(root)) throw new Error(`asar 不存在：${asarPath}`);
 
-  const logicalBase = path.join(root.slice(0, -".asar".length), "dsh", "node_modules", "@deepseek-ai");
+  const appDir = root.slice(0, -".asar".length);
+  const logicalBase = resolveLogicalAiBase(appDir, root);
   const files = asarCandidateFiles(logicalBase, dshHome, root);
   const raw = readAsarHeaderRaw(root);
   const readText = (fp) => {
@@ -351,10 +383,17 @@ export function computeFingerprintFromAsar(asarPath, { dshHome } = {}) {
     const bytes = readAsarEntryBytes(root, mapped.inner, raw);
     return bytes ? bytes.toString("utf8") : null;
   };
-  /* asar 里的包名已经是 `@scope/pkg`（pi-ai 在 @earendil-works 下），
-   * package.json 按 `dsh/node_modules/<pkg>/package.json` 直接拼。 */
+  /* asar 里的包名已经是 `@scope/pkg`（pi-ai 在 @earendil-works 下）。
+   * 包路径同样走 `asarInnerPathsFor` 换算 —— 写死 `dsh/node_modules/` 在扁平归档上
+   * 会读出 null，指纹里的 packages 字段就整列空了。 */
+  const packageInner = (name) => {
+    const [mapped] = asarInnerPathsFor(root, logicalBase, [`${name}/package.json`]);
+    return mapped && mapped.ok ? mapped.inner : "";
+  };
   const readPackageVersion = (name) => {
-    const bytes = readAsarEntryBytes(root, `dsh/node_modules/${name}/package.json`, raw);
+    const inner = packageInner(name);
+    if (!inner) return "";
+    const bytes = readAsarEntryBytes(root, inner, raw);
     if (!bytes) return "";
     try {
       const pkg = JSON.parse(bytes.toString("utf8"));
@@ -371,7 +410,7 @@ export function computeFingerprintFromAsar(asarPath, { dshHome } = {}) {
   });
   /* 密封 asar 是未打补丁的原文；这里不读 .bak / .unpacked。 */
   return {
-    host: { version: readAsarHostVersion(root, raw), packages, packageSet },
+    host: { version: readAsarHostVersion(root, raw, logicalBase), packages, packageSet },
     baseline: "pristine",
     patches,
   };

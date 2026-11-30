@@ -11,7 +11,7 @@
  *   1. bundle 顶层注册的 id 必须 === package.json 的 name
  *   2. cordis.patch.yml 里每一条装载行的 name 必须 === package.json 的 name
  *   3. factory 能在最小存根下求值，exports.apply 是函数
- *   4. apply(fakeCtx) 会注册 shell.overlay / id="dsh破甲-dock" / order=50，且请求了正确服务
+ *   4. apply(fakeCtx) 会注册 shell.overlay / id=`${dshNextCompat.identity}-dock` / order=50，且请求了正确服务
  *
  * 用法：node scripts/test-client-bundle.mjs
  */
@@ -181,6 +181,14 @@ function makeReactDom() {
 const bundleText = readFileSync(bundlePath, "utf8");
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
 const pkgName = String(pkg.name || "");
+/* 展示名 / 槽位 id / locale NS 的单一真源 = package.json 的 dshNextCompat.identity。
+   2026-11-30：这三处原先写死 "dsh破甲"，源码系统改名成 Xsdsh-purge-next 之后 5 条断言集体失真
+   （显示成「代码坏了」）。改为从清单推导：改名只要改 package.json 一处，门禁跟着走。 */
+const identity = String((pkg.dshNextCompat || {}).identity || pkgName);
+if (!identity) {
+  console.log("FAIL  无法确定展示名：package.json 既无 name 也无 dshNextCompat.identity");
+  process.exit(1);
+}
 
 const registrations = [];
 const sandbox = {};
@@ -275,10 +283,17 @@ const patchText = tryOr(() => readFileSync(patchPath, "utf8"), "");
 const patchNames = Array.from(patchText.matchAll(/^\s*name:\s*['"]?([^'"\r\n]+?)['"]?\s*$/gm)).map((m) => m[1].trim());
 const uniquePatchNames = Array.from(new Set(patchNames));
 ok("cordis.patch.yml 可读且含装载行", patchText.length > 0 && patchNames.length > 0, `抓到 ${patchNames.length} 行`);
+// 例外：manual-skill 条目复用宿主官方技能挂载器 @deepseek-ai/dsh-skill-filesystem，
+// 它不是本插件的模块，name 本来就不等于包名。只豁免这一条已知官方模块，
+// 其余任何外来 name 仍然判 FAIL（防止误把别的包装载行混进来）。
+const OFFICIAL_MOUNT_NAMES = new Set(["@deepseek-ai/dsh-skill-filesystem"]);
+const foreignNames = uniquePatchNames.filter(
+  (n) => n !== pkgName && !n.startsWith(`${pkgName}/`) && !OFFICIAL_MOUNT_NAMES.has(n),
+);
 ok(
-  `cordis.patch.yml 装载行 name 全部等于包名（子路径除外）`,
-  uniquePatchNames.every((n) => n === pkgName || n.startsWith(`${pkgName}/`)),
-  `不等价项: ${JSON.stringify(uniquePatchNames.filter((n) => n !== pkgName && !n.startsWith(`${pkgName}/`)))}`,
+  `cordis.patch.yml 装载行 name 全部等于包名（子路径与官方挂载器除外）`,
+  foreignNames.length === 0,
+  `不等价项: ${JSON.stringify(foreignNames)}`,
 );
 ok("cordis.patch.yml 含主装载行（裸包名）", uniquePatchNames.includes(pkgName), `现有: ${JSON.stringify(uniquePatchNames)}`);
 
@@ -301,7 +316,11 @@ if (typeof reg.factory === "function") {
 }
 ok("factory(require) 求值不抛", factoryError === null, factoryError && `${factoryError.name}: ${factoryError.message}`);
 ok("exports.apply 是函数", typeof (exportsObj || {}).apply === "function");
-ok("exports.name === 包内展示名", (exportsObj || {}).name === "dsh破甲", `实际 ${JSON.stringify((exportsObj || {}).name)}`);
+ok(
+  `exports.name === 包内展示名（${identity}）`,
+  (exportsObj || {}).name === identity,
+  `实际 ${JSON.stringify((exportsObj || {}).name)} 期望 ${JSON.stringify(identity)}`,
+);
 ok("exports.inject === ['slots','locale']", JSON.stringify((exportsObj || {}).inject) === JSON.stringify(["slots", "locale"]), JSON.stringify((exportsObj || {}).inject));
 
 const slotRegs = [];
@@ -352,19 +371,40 @@ if (exportsObj && typeof exportsObj.apply === "function") {
   }
 }
 ok("apply(ctx) 执行不抛", applyError === null, applyError && `${applyError.name}: ${applyError.message}`);
-ok("apply 注册了 locale 字典（NS=settings.dsh破甲）", localeRegs.some((r) => r.ns === "settings.dsh破甲"), JSON.stringify(localeRegs));
-const dict = localeRegs.find((r) => r.ns === "settings.dsh破甲");
+const expectedNs = `settings.${identity}`;
+ok(
+  `apply 注册了 locale 字典（NS=${expectedNs}）`,
+  localeRegs.some((r) => r.ns === expectedNs),
+  JSON.stringify(localeRegs),
+);
+const dict = localeRegs.find((r) => r.ns === expectedNs);
 ok("字典 locale id 合法（zh + en，BCP-47 前缀匹配宿主校验）", Boolean(dict) && dict.locales.includes("zh") && dict.locales.includes("en"), dict && JSON.stringify(dict.locales));
 
 const overlay = slotRegs.find((r) => r.spec && r.spec.name === "shell.overlay");
 ok("apply 注册 shell.overlay 槽位", Boolean(overlay), JSON.stringify(slotRegs.map((r) => r.spec)));
-ok("槽位 id === 'dsh破甲-dock'（与宿主 occupant 观测名一致）", Boolean(overlay) && overlay.spec.id === "dsh破甲-dock", overlay && JSON.stringify(overlay.spec));
+ok(
+  `槽位 id === '${identity}-dock'（与宿主 occupant 观测名一致）`,
+  Boolean(overlay) && overlay.spec.id === `${identity}-dock`,
+  overlay && JSON.stringify(overlay.spec),
+);
 ok("槽位 order === 50", Boolean(overlay) && overlay.spec.order === 50, overlay && String(overlay.spec.order));
 ok("slots.inject 走的是 shell.overlay", injectedSlots.includes("shell.overlay"), JSON.stringify(injectedSlots));
 
 const tree = overlay && tryOr(() => overlay.render(), null);
 ok("槽位渲染函数返回 React 元素", Boolean(tree && tree.$$element === true));
-ok("渲染树顶层含 5 个入口组件", Boolean(tree) && Array.isArray(tree.children) && tree.children.length === 5, tree && `children=${tree.children && tree.children.length}`);
+/* 入口组件守卫：这里守的是「入口没被删掉」，不是「数量永远不变」。
+   2026-11-30 实测为 6 个（WelcomeNotice / PurgeLauncher / PurgeDock /
+   HeroNewSessionMount / TabRowPurgeMount / EnvAdaptSendGate）——
+   原来写死 === 5，多挂一个 EnvAdaptSendGate 就让断言失真。
+   加入口是合法演进，删入口不是，所以下限 + 空节点检查，并把实际名字打出来便于排错。 */
+const MIN_ENTRIES = 5;
+const childNodes = (tree && Array.isArray(tree.children)) ? tree.children : [];
+const childNames = childNodes.map((c) => (c && c.type && (c.type.name || c.type.displayName)) || "?");
+ok(
+  `渲染树顶层入口组件 >= ${MIN_ENTRIES} 个且无空节点`,
+  Boolean(tree) && childNodes.length >= MIN_ENTRIES && childNodes.every(Boolean),
+  `children=${childNodes.length} names=${JSON.stringify(childNames)}`,
+);
 ok("apply 注册的 effect 都带 disposer", effects.length > 0 && effects.every((e) => e.hasDisposer), JSON.stringify(effects));
 
 /* 只断言「请求了哪些服务」，不要求沙箱里真的存在这些服务 */

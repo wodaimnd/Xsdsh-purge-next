@@ -9,13 +9,16 @@
  * 这既掩盖了真实状态，也让门禁永远不可能变绿。
  *
  * 本脚本的做法：
- *   1. 自动发现 test/*.test.mjs（**不再硬编码文件名**）——
- *      这样新增测试不会再出现「文件写了但没接进 CI」的问题（hooks-deny-state /
- *      hooks-deny-wiring 就是被这么漏掉的）。
+ *   1. 自动发现两处套件（**不再硬编码文件名**）：
+ *        - `test/*.test.mjs`（node:test 风格）
+ *        - `scripts/test-*.mjs`（自跑风格，本仓库的主力套件都在这）
+ *      早先只扫 test/，而套件全在 scripts/，于是「跑 0 个文件 → RESULT: PASS」，
+ *      门禁一路绿却什么都没测。现在选中 0 个直接退出 1。
  *   2. 每个文件独立子进程跑，**单个失败不影响后续文件执行**，最后统一汇总退出码。
- *   3. 按文件的实际输出格式识别两种测试风格，不靠猜源码：
+ *   3. 按文件的实际输出格式识别三种测试风格，不靠猜源码：
  *        - node:test 风格 → `ℹ pass N` / `ℹ fail M`
- *        - 自跑脚本风格 → `结果：N 通过, M 失败` / `RESULT: ALL PASS`
+ *        - 自跑脚本风格（中文） → `结果：N 通过, M 失败`
+ *        - 自跑脚本风格（英文） → `结果: N PASS / M FAIL`
  *   4. 豁免（exemption）只给**已经查明是环境限制、且基线同样失败**的文件，
  *      并且带「失败数上限」—— 一旦红得比基线更多就重新变成阻塞失败，
  *      避免「豁免」退化成「这个文件以后再也没人看」。
@@ -40,6 +43,10 @@ const ROOT = process.env.XSDSH_PLUGIN_ROOT
   ? process.env.XSDSH_PLUGIN_ROOT
   : join(dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_DIR = join(ROOT, "test");
+/* 本仓库的套件在 scripts/test-*.mjs（自跑式：自己 console.log + process.exit），
+   test/ 下只放 .test.mjs（node:test 式）。两处都要扫 —— 早先只扫 test/，
+   于是「scripts 下 8 个套件」一个都不执行，而汇总照样打印 RESULT: PASS。 */
+const SCRIPTS_DIR = join(ROOT, "scripts");
 
 /* 打包门禁在临时目录运行仓库打包器及原生 PowerShell 安装器。
    依赖仓库级发布脚本、Python 打包工具和 PowerShell，单独归到 test:packaging。 */
@@ -80,20 +87,33 @@ if (MODE !== "build" && MODE !== "packaging") {
 }
 
 /* ── 发现测试文件 ─────────────────────────────────────────────────────────── */
-if (!existsSync(TEST_DIR)) {
-  console.error(`找不到测试目录：${TEST_DIR}`);
-  process.exit(2);
+/* 两个来源合并：test/*.test.mjs（node:test 风格）+ scripts/test-*.mjs（自跑风格）。
+   同名冲突时以 test/ 下的为准并告警 —— 名字决定豁免清单是否命中，不能含糊。 */
+const found = new Map();
+
+if (existsSync(TEST_DIR)) {
+  for (const f of readdirSync(TEST_DIR).filter((n) => n.endsWith(".test.mjs"))) {
+    found.set(f.replace(/\.test\.mjs$/, ""), join(TEST_DIR, f));
+  }
 }
-const ALL_TESTS = readdirSync(TEST_DIR)
-  .filter((f) => f.endsWith(".test.mjs"))
-  .sort()
-  .map((f) => f.replace(/\.test\.mjs$/, ""));
+if (existsSync(SCRIPTS_DIR)) {
+  for (const f of readdirSync(SCRIPTS_DIR).filter((n) => /^test-.*\.mjs$/.test(n))) {
+    const name = f.replace(/^test-/, "").replace(/\.mjs$/, "");
+    if (found.has(name)) {
+      console.warn(`同名套件已存在，忽略 ${join(SCRIPTS_DIR, f)}（保留 ${found.get(name)}）`);
+      continue;
+    }
+    found.set(name, join(SCRIPTS_DIR, f));
+  }
+}
+
+const ALL_TESTS = [...found.keys()].sort();
 
 const isPackaging = (name) => PACKAGING_TESTS.includes(name);
 
 const SELECTED = ALL_TESTS.filter((n) =>
   MODE === "packaging" ? isPackaging(n) : !isPackaging(n),
-);
+).map((n) => ({ name: n, file: found.get(n) }));
 
 /* ── 结果解析 ─────────────────────────────────────────────────────────────── */
 /**
@@ -108,6 +128,17 @@ function parseResult(stdout) {
       style: "self-run",
       pass: Number(selfRun[1]),
       fail: Number(selfRun[2]),
+      failNames: [...stdout.matchAll(/^\s*FAIL\s+(.+)$/gm)].map((m) => m[1].trim()),
+    };
+  }
+  // 风格 C：自跑脚本的英文汇总（scripts/test-*.mjs 实际用的就是这种）
+  //   结果: 37 PASS / 0 FAIL      结果：7 PASS / 0 FAIL
+  const selfRunEn = stdout.match(/结果\s*[:：]\s*(\d+)\s*PASS\s*\/\s*(\d+)\s*FAIL/i);
+  if (selfRunEn) {
+    return {
+      style: "self-run-en",
+      pass: Number(selfRunEn[1]),
+      fail: Number(selfRunEn[2]),
       failNames: [...stdout.matchAll(/^\s*FAIL\s+(.+)$/gm)].map((m) => m[1].trim()),
     };
   }
@@ -144,11 +175,22 @@ if (MODE === "build" && PACKAGING_TESTS.length) {
 }
 console.log("");
 
+/* 零文件必须硬失败：跑 0 个套件然后打印 RESULT: PASS，等于宣布「测过了」而实际
+   什么都没测（本仓库踩过：scripts/test-*.mjs 全在被漏掉的目录里，gate 一路绿）。 */
+if (SELECTED.length === 0) {
+  console.error(`RESULT: FAIL —— 选中 0 个套件（${MODE} 模式）。`);
+  console.error(`  扫过：${TEST_DIR}（*.test.mjs）、${SCRIPTS_DIR}（test-*.mjs）`);
+  if (ALL_TESTS.length) {
+    console.error(`  发现但全被模式过滤掉：${ALL_TESTS.join(", ")}`);
+  }
+  console.error("  零文件不算通过；补齐套件或修正 --mode 分类后再跑。");
+  process.exit(1);
+}
+
 const results = [];
 const t0 = Date.now();
 
-for (const name of SELECTED) {
-  const file = join(TEST_DIR, name + ".test.mjs");
+for (const { name, file } of SELECTED) {
   const started = Date.now();
   const proc = spawnSync(process.execPath, [file], {
     cwd: ROOT,

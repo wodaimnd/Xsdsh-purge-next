@@ -103,6 +103,49 @@ t("普通空文档追加 insert 块", () => {
   assert.ok(r3.ok && r3.wrote);
 });
 
+/* 登记进 dsh.profile.bundles 的 profile：本体行由 bundle patch 的 overlay 层负责，
+   再写一条就是同一模块挂两次 —— rc.5 的 commands.register 会硬抛（实测
+   'command "purge" is already registered'）。这里锁两条契约：
+   ① 已登记 bundle 时不写本体行（code=skipped-bundle-layer）；
+   ② 历史残留的那条要被自愈删掉（removed-block）。 */
+const bundleProfile = path.join(tmp, "bundle-profile");
+fs.mkdirSync(bundleProfile, { recursive: true });
+fs.writeFileSync(
+  path.join(bundleProfile, "package.json"),
+  JSON.stringify({ name: "next", dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", "Xsdsh-purge-next"] } } }),
+  "utf8",
+);
+fs.writeFileSync(path.join(bundleProfile, "cordis.patch.yml"), "# 空\n", "utf8");
+const rBundle = ensureProfileBodyInsert(bundleProfile);
+t("已登记 bundle 的 profile 不写本体行", () => {
+  assert.ok(rBundle.ok);
+  assert.equal(rBundle.wrote, false);
+  assert.equal(rBundle.code, "skipped-bundle-layer");
+  const text = fs.readFileSync(path.join(bundleProfile, "cordis.patch.yml"), "utf8");
+  assert.ok(!text.includes("Xsdsh-purge-next"));
+});
+const bundleStale = path.join(tmp, "bundle-stale");
+fs.mkdirSync(bundleStale, { recursive: true });
+fs.writeFileSync(
+  path.join(bundleStale, "package.json"),
+  JSON.stringify({ dsh: { profile: { bundles: ["xsdsh-purge-next"] } } }),
+  "utf8",
+);
+fs.writeFileSync(
+  path.join(bundleStale, "cordis.patch.yml"),
+  "- insert:\n  - id: Xsdsh-purge-next\n    name: 'Xsdsh-purge-next'\n",
+  "utf8",
+);
+const rHeal = ensureProfileBodyInsert(bundleStale);
+t("已登记 bundle 时自愈删掉历史残留行（大小写不敏感）", () => {
+  assert.ok(rHeal.ok);
+  assert.equal(rHeal.wrote, false);
+  assert.equal(rHeal.code, "skipped-bundle-layer");
+  assert.equal(rHeal.removed?.code, "removed-block");
+  const text = fs.readFileSync(path.join(bundleStale, "cordis.patch.yml"), "utf8");
+  assert.ok(!text.includes("Xsdsh-purge-next"));
+});
+
 // ── allowBuild 行级 round-trip ──
 t("parseAllowBuildLine 双引号键", () => {
   const p = parseAllowBuildLine('  "Xsdsh-purge-next@1.2.3": true');

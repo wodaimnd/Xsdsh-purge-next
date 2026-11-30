@@ -1,7 +1,19 @@
 // Migrated from lib/redteam/client.js; API payloads and page behavior retained.
 import React, { h } from '../../host/react';
 
-const RT_GEOM_KEY = 'rt-dock-geom-v1'
+const RT_GEOM_KEY = 'xsdsh-rt-geom-v1'
+/* 旧键（无命名空间，与其它插件撞键会互相覆盖）：只读一次做迁移，随后清掉。 */
+const RT_GEOM_KEY_LEGACY = 'rt-dock-geom-v1'
+const RT_WIDTH_KEY = 'xsdsh-rt-dock-width'
+const RT_WIDTH_KEY_LEGACY = 'rt-dock-width'
+
+function readLegacyNumber(win, key) {
+  try {
+    const raw = win.localStorage.getItem(key)
+    if (raw !== null) win.localStorage.removeItem(key)
+    return raw
+  } catch (e) { return null }
+}
 
 function clampRtGeom(g) {
   const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280
@@ -18,7 +30,9 @@ function defaultRtGeom() {
   const vh = (typeof window !== 'undefined' && window.innerHeight) || 800
   let w = 620
   try {
-    const saved = Number(window.localStorage.getItem('rt-dock-width'))
+    const raw = window.localStorage.getItem(RT_WIDTH_KEY)
+      ?? readLegacyNumber(window, RT_WIDTH_KEY_LEGACY)
+    const saved = Number(raw)
     if (Number.isFinite(saved) && saved >= 320 && saved <= 1200) w = saved
   } catch (e) { w = 620 }
   const h = Math.max(240, Math.min(640, vh - 24))
@@ -29,6 +43,8 @@ function loadRtGeom() {
   try {
     const raw = JSON.parse(window.localStorage.getItem(RT_GEOM_KEY) || 'null')
     if (raw && typeof raw === 'object') return clampRtGeom(raw)
+    const legacy = JSON.parse(readLegacyNumber(window, RT_GEOM_KEY_LEGACY) || 'null')
+    if (legacy && typeof legacy === 'object') return clampRtGeom(legacy)
   } catch (e) { return defaultRtGeom() }
   return defaultRtGeom()
 }

@@ -28,3 +28,13 @@ Thumbs.db
 
 # DSH local runtime notes
 .dsh-*
+
+# 本地备份与临时副本（不进仓库）
+# .backups/ 存的是修 asar 偏移、撤重复挂载时的现场快照；
+# 里面是旧补丁副本，跟着发布只会让审阅者读到过期代码。
+.backups/
+*.bak
+*.bak-*
+*.orig
+*.rej
+package-lock.json

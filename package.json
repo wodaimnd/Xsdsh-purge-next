@@ -1,7 +1,7 @@
 {
   "name": "xsdsh-purge-next",
-  "version": "1.0.1",
-  "description": "dsh破甲 核心精简版（DSH NEXT / rc.4 专用；独立包名、模块 id、状态目录）",
+  "version": "1.0.2",
+  "description": "dsh破甲 核心精简版（DSH NEXT / rc.5 专用；独立包名、模块 id、状态目录）",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -123,7 +123,7 @@
       "inject": [
         "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-settings"
       ]
     },
@@ -132,16 +132,38 @@
       "tarball": "https://github.com/wodaimnd/xsdsh-purge-next/archive/refs/heads/main.tar.gz",
       "zip": "https://github.com/wodaimnd/xsdsh-purge-next/archive/refs/heads/main.zip",
       "git": "https://github.com/wodaimnd/xsdsh-purge-next.git"
+    },
+    "forge": {
+      "source": "git:https://github.com/wodaimnd/xsdsh-purge-next（fork 自 https://github.com/YuJunZhiXue/Xsdsh-purge，本轮对标上游发布 4.6.15）",
+      "handoff": true,
+      "effects": [
+        "fs:write:宿主解包目录 resources/app/**（补丁落点）与 app.asar 头（快通道翻转）",
+        "fs:write:$DSH_HOME/Xsdsh-purge-core（redteam/reverse 事实库与记录）",
+        "fs:delete:本插件自己写下的 .xsdshpurge.bak / app.asar.unpacked 残留（不碰用户文件）",
+        "net:listen:仅 loopback，宿主 web 服务器上的 /Xsdsh-purge-next/* 路由",
+        "child:spawn:宿主命令探测（shim / git / pnpm），从不静默安装依赖",
+        "env:read:DSH_HOME / DSH_BASE / DSH_WEB_PORT 等定位用变量"
+      ]
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1"
   },
   "engines": {
-    "node": ">=18",
-    "dsh": ">=0.2.1-rc.0 <0.3.0"
+    "node": ">=22.13.0",
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
   },
-  "dshTarget": "0.2.2-rc.1",
+  "dshTarget": "0.2.2-rc.5",
+  "dshSupported": [
+    "0.2.2-rc.1",
+    "0.2.2-rc.2",
+    "0.2.2-rc.3",
+    "0.2.2-rc.4",
+    "0.2.2-rc.5"
+  ],
   "devDependencies": {
     "@types/react": "18.3.12",
     "@typescript-eslint/parser": "8.46.2",
@@ -154,15 +176,15 @@
     "typescript": "5.9.3"
   },
   "dshNextCompat": {
-    "engines": ">=0.2.1-rc.0 <0.3.0",
-    "verifiedRuntime": "0.2.2-rc.1",
-    "verifiedShell": "DSH NEXT.exe (desktopVersion 2.0.21-next)",
-    "shellPatches": "45/46/82 在 rc.4 无对应实现；83/84 语义已由 rc.4 fail() 的 stopping 判定原生覆盖 → optional/knownGap",
+    "engines": ">=0.2.2-rc.1 <0.3.0",
+    "verifiedRuntime": "0.2.2-rc.5",
+    "verifiedShell": "DSH NEXT.exe (desktopVersion 2.0.24-next)",
+    "shellPatches": "45/46/82 在 rc.5 无对应实现；83/84 语义已由 rc.5 fail() 的 stopping 判定原生覆盖 → optional/knownGap",
     "flavor": "core",
     "coreBuildFrom": "4.6.11-next.1",
     "dataDir": "Xsdsh-purge-core",
     "profileScope": "next",
-    "coexistence": "与原版 4.6.11-alpha 并存：原版跑 profile desktop（0.2.1-rc.5），本副本跑 profile next（宿主已升到 0.2.2-rc.1）；状态目录 Xsdsh-purge-core 与 Xsdsh-purge 物理隔离",
+    "coexistence": "与原版 4.6.11-alpha 并存：原版跑 profile desktop（0.2.1-rc.5），本副本跑 profile next（宿主 0.2.2-rc.5）；状态目录 Xsdsh-purge-core 与 Xsdsh-purge 物理隔离",
     "removedFeatures": [
       "wallpapers",
       "background-music",
@@ -188,6 +210,8 @@
     ],
     "residueAutoClear": true,
     "rc4FlatLayout": true,
+    "flatAsarLayout": "rc.4 与 rc.5 的 app.asar 都是扁平布局（顶层 node_modules，无 dsh/ 层）；布局判断一律走 lib/core.js 的 resolveLogicalAiBase()，不要写死路径",
+    "asarDataOffsetRule": "dataOffset = 16 + align4(jsonSize)（等价 8 + u32@4）。写成 16 + jsonSize 只在 jsonSize%4==0 时成立，rc.5 的 jsonSize=7545750（≡2 mod 4）会让每条条目错 2 字节",
     "hostScope": "current-install",
     "hostScopeNote": "apply 只写当前进程所在的安装根，避免同时改到另一份 DSH 安装",
     "selfInstallHandoff": true,
@@ -196,11 +220,20 @@
     "primeDisabledOnNext": true,
     "identity": "Xsdsh-purge-next",
     "coexistsWith": "Xsdsh-purge",
-    "appTarget": "DSH NEXT 2.0.21-next (core 0.2.2-rc.1)",
-    "runtimeHostObserved": "0.2.2-rc.1",
-    "runtimeHostObservedAt": "2026-11-08",
-    "runtimeHostEvidence": "asar 内 @deepseek-ai/dsh package.json version=0.2.2-rc.1；宿主侧 app.asar.xsdshpurge-flipped.json 记 52 条已改写、unrecoverable=0",
+    "appTarget": "DSH NEXT 2.0.24-next (core 0.2.2-rc.5)",
+    "runtimeHostObserved": "0.2.2-rc.5",
+    "runtimeHostObservedAt": "2026-11-27",
+    "runtimeHostEvidence": "宿主 DSH NEXT.exe FileVersion 2.0.24-next；asar 内 @deepseek-ai/dsh-client-ui-renderer 与 dsh-client-ui-slots 并存（renderer @1629424、slots @1844215），4.6.15 以 renderer 适配 rc.5 并仍用 ctx.slots.inject",
     "upstreamSynced": "1.1.92",
+    "upstreamReleaseSynced": "Xsdsh-purge 4.6.15（build 20261119-harness-021rc2-022rc5-r13，目标 0.2.2-rc.5）",
+    "upstreamRc5Sync": {
+      "at": "2026-11-27",
+      "patches": "88 → 95：移植 lib/patches/{tool,engine,prompt}.js 与新增 compat-022.js（id 90-95），新增 id 96-101；不启用上游 RESTORED_TOOL_PATCH_IDS",
+      "clientInject": "@deepseek-ai/dsh-client-ui-slots → @deepseek-ai/dsh-client-ui-renderer（rc.5 的客户端槽位实现随 renderer 走）",
+      "asar": "修 dataOffset 为 16+align4(jsonSize)；rc.5 整包解包 26287 条 integrity 全符",
+      "fingerprint": "scripts/host-fingerprint.mjs 自适应扁平布局；新增 test/fixtures/host-fingerprint.json（desktop/0.2.2-rc.5，39 包 / 95 补丁）",
+      "notPorted": "startup-lifecycle.js（index.js 已内联更完整版）、routes/unsupported.js、history-search-protocol.js、逆向测试台、壁纸/音乐/桌宠"
+    },
     "upstreamAbsorbed": [
       {
         "id": "preset-default",
@@ -262,18 +295,15 @@
     "upstreamPending": [],
     "forkedFrom": "https://github.com/YuJunZhiXue/Xsdsh-purge",
     "forkNote": "fork 自 YuJunZhiXue/Xsdsh-purge；包名小写化以符合 npm 规范，安装与状态目录沿用原标识",
-    "forkVersionOrigin": "4.6.12-next.2",
-    "versionNote": "1.0.0 曾在 npm 上 staged 但未完成（E409 无法覆盖），首版改用 1.0.1",
-    "renamedFrom": "xsdsh-purge-next",
     "renameNote": "包名小写化只为符合 npm 命名规范；本插件不发 npm registry（见 npmPublishBlocked）",
     "npmPublishBlocked": {
-      "at": "2026-11-09T02:33:46.653Z",
       "reason": "npm 发布时扫描判定 xsdsh-purge-next@1.0.1 为 malware，账号转入只读模式",
-      "referenceId": "ef54fb9c-729d-407f-968a-3522ab5f3a80",
       "why": "本插件会改写宿主 DSH 安装（app.asar 解包重写、profile 配置注入、提示词与工具定义改名），这类行为在 npm 的恶意软件特征上与后门/供应链攻击同类；扫描按内容判定，与使用意图无关",
       "decision": "不再发布到任何公共 npm registry；仅通过 git 仓库分发（GitHub / Gitee / Codeberg）",
       "cleanup": "裸名 xsdsh-purge-next 留有 0.0.0-stage（365 B 空占位，不可安装）；解封后可在 npm 设置里删弃该包名，否则该名不可再用"
-    }
+    },
+    "forkVersionOrigin": "4.6.12-next.2",
+    "versionNote": "1.0.0 曾在 npm 上 staged 但未完成（E409 无法覆盖），首版改用 1.0.1；1.0.2 = 适配 DSH NEXT 0.2.2-rc.5（desktop 2.0.24-next）"
   },
   "author": "Kewei Chen <wodaimnd@users.noreply.github.com>",
   "contributors": [

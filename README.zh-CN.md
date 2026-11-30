@@ -29,7 +29,13 @@
   <a href="README.md">English</a> | <a href="README.zh-CN.md">中文</a>
 </p>
 
-> **4.0.0 起正式改名：`dsh-purge` → `Xsdsh-purge`。** 包名、插件名、安装目录、模块说明符、HTTP 路由（`/Xsdsh-purge/*`）、CSS 前缀、localStorage 键、数据目录、备份后缀全部换了新名字。**老机器不用手动搬家**：宿主里已注入的旧标记会在下一次「清洗」时自动改写成新名字；旧的 `.dshpurge.bak` 备份照样能还原；`$DSH_HOME/dsh-purge` 首次启动自动搬到 `$DSH_HOME/Xsdsh-purge`；壁纸与玻璃设置从旧键迁到新键。
+> **本仓库是分叉版本：`Xsdsh-purge-next` 1.0.2。** 分叉自 [YuJunZhiXue/Xsdsh-purge](https://github.com/YuJunZhiXue/Xsdsh-purge)（对标上游 4.6.15），面向 **DSH NEXT 0.2.2-rc.5**。**不发 npm**：npm 的扫描把上游包名判为 malware、账号转入只读，所以只经 **git 分发**。安装走本仓库 `package.json` 的 `dsh.install`（`…/main.tar.gz`、`…/main.zip` 或 `git+https://github.com/wodaimnd/xsdsh-purge-next.git`）。**不要 `npm i Xsdsh-purge`**：那是上游项目，不是本分叉。
+>
+> 本分叉的命名：包名 / 模块 id **`xsdsh-purge-next`**（小写，为符合 npm 命名规范），插件显示名 **`Xsdsh-purge-next`**，HTTP 路由 **`/Xsdsh-purge-next/*`**（大写，路由必须 ASCII），数据目录 **`$DSH_HOME/Xsdsh-purge-core`**。Node.js **≥22.13.0**，`engines.dsh` 为 **>=0.2.2-rc.1 <0.3.0**。
+>
+> 下面的章节沿用上游原文。**凡与上面这块冲突（版本号、npm 安装、宿主钉版、「暂停更新」），以上面为准。**
+
+> **4.0.0 起正式改名：`dsh-purge` → `Xsdsh-purge`（上游历史）。** 包名、插件名、安装目录、模块说明符、HTTP 路由（`/Xsdsh-purge/*`）、CSS 前缀、localStorage 键、数据目录、备份后缀全部换了新名字。**老机器不用手动搬家**：宿主里已注入的旧标记会在下一次「清洗」时自动改写成新名字；旧的 `.dshpurge.bak` 备份照样能还原；`$DSH_HOME/dsh-purge` 首次启动自动搬到 `$DSH_HOME/Xsdsh-purge`；壁纸与玻璃设置从旧键迁到新键。
 
 > **暂停更新。** 作者因工作安排，近期没有稳定收入，项目维护暂时搁置：不再发版、暂不收 issue / PR，也不保证跟进新版 dsh。仓库仍可自用；赞助见下方。恢复维护时会在本 README 说明。
 
@@ -37,7 +43,7 @@
 >
 > 写进 profile 还不会改宿主。点会话标题旁的 **Xsdsh-purge** → **清洗** → **应用**。成功会自动重启；补丁没打完不重启。重启后新开一轮对话，注入才进当前会话。
 >
-> Node.js **≥18**。Windows 无闪窗需要 **Node ≥22**。插件市场一键安装和下面的命令都走 npm 包 `Xsdsh-purge`。
+> Node.js **≥22.13.0**。Windows 无闪窗需要 **Node ≥22**。**本分叉只经 git 分发** —— 从仓库安装（见 `package.json` 的 `dsh.install`）；npm 包 `Xsdsh-purge` 属于上游，不是本项目。
 
 ## 目录
 

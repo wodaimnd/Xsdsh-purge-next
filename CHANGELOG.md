@@ -1,5 +1,102 @@
 # CHANGELOG
 
+## 1.0.2 (2026-11-27)：适配 DSH NEXT 0.2.2-rc.5（desktop 2.0.24-next）
+
+对标上游 `Xsdsh-purge 4.6.15`（build 20261119-harness-021rc2-022rc5-r13），同步到本分叉。
+
+### 阻断修复：asar 头偏移（rc.5 才暴露，此前每一条条目都错 2 字节）
+- **根因**：`lib/extract-asar.js` 用 `dataOffset = 16 + jsonSize`。Electron 的真实布局是 `dataOffset = 16 + align4(jsonSize)`（等价 `8 + u32@4`）。rc.4 的 `jsonSize` 恰好 4 字节对齐所以一直没暴露；rc.5 的 `jsonSize = 7545750`（≡2 mod 4），偏移少 2，读出的每个条目都带前一条的尾巴（`}{`、`e {`、`;`），`integrity.hash` 全不符 —— 解包出来的 `lib/index.js` 会被污染 2 字节，等于把宿主弄坏。
+- **修复**：新增 `asarDataOffset(jsonSize)`（`lib/extract-asar.js:451`），`readAsarPreamble`、`readAsarHeaderRaw`、`readHeader` 三处统一调用；`writeAsarHeaderInPlace`（`:937`）的写入断言同步改成 align4 语义；文档块（`:608-634`）重写为真值表并写明 rc.5 修正原因。
+- **验证**：把 rc.5 的 `app.asar` 整包解到临时目录 —— **26287 条条目逐条比对归档 `integrity.hash`，0 条不符**；再跑 `applyPatchesViaUnpacked` + `revertPatchesViaUnpacked` 往返（合成 asar，故意让 `jsonSize=441` 非对齐），还原后 asar 的 sha256 与原始**逐字节相同**。
+
+### 补丁面同步到 rc.5（88 → 95 条）
+- 从 4.6.15 复制 `lib/patches/{tool,engine,prompt,compat-022}.js`，标记统一替换为 `Xsdsh-purge-next`（tool 262 处、engine 15、prompt 3、compat-022 19）；`lib/patches/index.js` 接入 `COMPAT_022_PATCHES`（id 90-95，专治 0.2.2 线），`ALL_PATCHES` 由 88 条增至 **95 条**（新增 id 96-101）。
+- 与上游的**有意差异**：不启用上游的 `RESTORED_TOOL_PATCH_IDS`（那 8 条在 4.6.15 里是「恢复宿主原行为」；本分叉是破甲插件，全部补丁参与应用）。
+- **在 rc.5 真实源码上实测**：`applyPatches` → `applied 68 / already 6 / missing_file 8 / skipped 8 / na 5`，写入 37 个文件，耗时 1.2 s；被改写的 **34 个 JS 文件全部通过 `node --check`**（这句是「补丁 needle 真的命中 rc.5 源码且产物语法有效」的证据）。
+
+### 宿主矩阵与指纹
+- `package.json`：`dshTarget 0.2.2-rc.5`；`dsh.client.inject` 里 `@deepseek-ai/dsh-client-ui-slots` → `@deepseek-ai/dsh-client-ui-renderer`（rc.5 的客户端槽位实现随 renderer 走：renderer 的 client bundle 内部 `require("@deepseek-ai/dsh-client-ui-slots")`，`dsh.client` 声明在 renderer，而 slots 包已无 `dsh` 字段）；`engines.node >=22.13.0`；`engines.dsh` 由 `>=0.2.1-rc.0 <0.3.0` 收窄为 **`>=0.2.2-rc.1 <0.3.0`**（按 npm semver，旧范围**根本无法**匹配 `0.2.2-rc.5` 这类预发布版）；新增 `dshSupported`（0.2.2-rc.1 … rc.5）。
+- `scripts/host-fingerprint.mjs`：`logicalBase` 不再写死 `<res>/app/dsh/node_modules/@deepseek-ai`，改用 `resolveLogicalAiBase()` 自适应扁平/带 `dsh/` 两种归档布局；`readAsarHostVersion` 改读 `<aiBase>/dsh/package.json` → 回落 `desktop-runtime.json` 的 `release.dshVersion`。新增 `test/fixtures/host-fingerprint.json`（desktop/0.2.2-rc.5：39 包 / 95 补丁 / packageSet `sha256:d3be318b38c88ee2` / baseline pristine），4 条「多处命中」按实测登记在 `multiHitOk` + `multiHitWhy`。`--diff` → **无差异**。
+- `scripts/test-client-bundle.mjs`：白名单只放行官方挂载器 `@deepseek-ai/dsh-skill-filesystem`（其余外来 name 仍 FAIL），24 PASS / 0 FAIL。
+
+### 元数据补全（`dsh.forge`）
+- 新增 `dsh.forge.source`（`local:` 开发目录 + fork 来源）与 `dsh.forge.effects` 六项（宿主解包目录与 asar 头写入、`$DSH_HOME/Xsdsh-purge-core` 写入、只删自己写的 `.bak`/unpacked 残留、仅 loopback 的 HTTP 路由、宿主命令探测、定位用环境变量）。此前未声明，装坏时无从判断该清理什么。`guard_check_bundle` 由 `ERROR 1 / WARN 4 / PASS 12` 变为 **`ERROR 1 / WARN 2 / PASS 14`**。
+- 残留的 1 ERROR / 2 WARN 是**检查器盲区**，已逐条留证在 `HANDOFF.md` §5.6：`system-prompt` 是「按 id 覆盖已存在条目 config」的配置行（cordis patch 语义：有 `name` 才新增挂载），上游 4.6.15 同形且插件在 rc.5 里 Host 半可调用；`conversation.input.right` / `shell.overlay` 在 rc.5 实机槽位树里都存在；`icon.svg` 用不上（入口不是侧栏 panellist）。**没有为了讨好检查器把 `name` 硬塞进配置行**。
+
+### 阻断修复：同一模块被挂两次 → rc.5 启动失败 → 预设目录被自己删掉
+现场症状（用户 2026-11-27 报）：重启后面板「模式提示词」两个模式都「读取失败」，右侧显示 `preset-missing`。
+- **根因链**（三处，缺一不可）：
+  1. `profiles/next` 与 `profiles/desktop` 的 `package.json` 都登记了 `dsh.profile.bundles: [... "Xsdsh-purge-next" ...]`，宿主因此把 `<插件>/cordis.patch.yml` 当作 **overlay 层**加载（`dsh-plugin-manager/lib/index.js:466` `loadOverlayPatches`），该 patch 自带 `id: xsdsh-purge-next` 等六条挂载行；
+  2. 同一份 profile 的 `cordis.patch.yml` 里还有一条**本插件自己写**的 `- insert: - id: Xsdsh-purge-next`（`lib/profile-insert.js` 的 `INSERT_BLOCK`）。Windows 路径大小写不敏感 → 两条都解析到同一个包 → 模块被实例化两次；
+  3. rc.5 的 `commands.register` 对重名**硬抛**：`command "purge" is already registered`（`lib/index.js:1680`，旧版只 warn）。第二条 apply 失败 → cordis 回滚该条目 → 触发 `dispose` → 800 ms 后 `scheduleClearOwnedSelectedDefault` → `sweepOwnedPresetDirs` 把刚装好的 `.agent-presets/redteam|reverse` 删掉 → 面板读不到预设。
+  证据：`.dsh/logs/desktop-next.log` 的 `plugin.failed {"pluginId":"include:Xsdsh-purge-next"}`、`.agent-presets` 目录 mtime 恰好是失败时刻、`profiles/Xsdsh-purge-core/logs/ops-2026-11-26.jsonl` 记录同一秒给两个 profile 写了 insert 行。
+- **修复（三处，都已落地）**：
+  1. `lib/profile-insert.js` 新增 `profileRegistersBundle(profileDir)`：profile 已把本插件登记为 bundle 层时，**本体行由 bundle patch 负责**，`ensureProfileBodyInsert` 不再写（新 code `skipped-bundle-layer`），并把**历史残留那条自愈删掉**（复用 `removeProfileBodyInsert`，返回 `removed-block`）。未登记 bundle 的 profile（旧装法 / 手工 link）行为不变。
+  2. `lib/index.js` 的 dispose 清理改为 `scheduleClearOwnedSelectedDefault({ ..., ids: [] })`：只撤 `selectedDefault`，**不再扫预设目录**。理由：dispose 不只发生在真停用，apply 失败回滚、热重载、双挂载抛错都会走到这里，删目录等于替用户删掉他在用的预设；目录清扫只留在 `lib/uninstall.js` 的卸载路径（那里调用时不传 `ids`，走默认全量）。
+  3. `lib/profile-insert.js` 的 `opsLogDir` 增加 `normalizeHome`：调用方常把 `path.dirname(profileDir)`（即 `<home>/profiles`）当 home 传进来，此前会在 `profiles/` 下凭空造一个 `Xsdsh-purge-core/logs` 目录；现在把「最后一层叫 profiles」的 home 抬回上一级。
+- **现场处置**：两个 profile 的重复 `- insert:` 块已撤（备份在 `.backups/profile-dupfix-20261127-032519/`，含误造目录），被删的 `.agent-presets/redteam`（24 个随包技能）与 `.agent-presets/reverse`（4 个文件）已用插件自己的 `installPreset` 重装回来。
+- **验证**：`scripts/test-profile-insert.mjs` 新增两条契约断言（已登记 bundle → 不写本体行 `skipped-bundle-layer`；历史残留 → `removed-block` 自愈，含大小写不敏感匹配），38 → **40 PASS / 0 FAIL**；`preset-prompts.readPrompt(home,'redteam'|'reverse')` 返回 `ok:true`（11895 / 14277 字符）；8 套脚本 + 宿主矩阵 + lint 基线（60 条）全部维持。
+
+### 未改动（核对后确认无需改）
+- `client.js` 挂载区：`conversation.input.right`（id `Xsdsh-purge-next-rewind` order 20）与 `shell.overlay`（id `Xsdsh-purge-next-dock` order 50）在 rc.5 槽位树里都存在，`ctx.inject` 服务列表与上游 4.6.15 完全一致、降级链一致。
+- `cordis.patch.yml`：与上游同构；本分叉的差异（独立状态目录 `Xsdsh-purge-core`、manual-skill、`anchorMode: tail`、nachoneko 文案）都是设计选择，rc.5 兼容。
+- `lib/core.js` 的版本字符串只在注释与 knownGap 描述里出现，运行时靠读 asar header 判布局，不写死版本。
+
+### 发布前审查修复（2026-11-30）
+
+审查方式是「先跑门禁，再逐条核扫描器报的 34 警告 / 34 提示」。结论：**没有功能阻断，但门禁本身是假的** —— 三条链路各自静默失效，`npm run gate` 一路 exit 0 而实际什么都没验证。
+
+#### 门禁修复（三条，都是「看起来绿其实没跑」）
+1. **`scripts/run-tests.mjs` 跑 0 个套件还打印 `RESULT: PASS`**
+   - 根因：发现逻辑只扫 `test/*.test.mjs`，而本仓库的 8 个套件全在 `scripts/test-*.mjs`；`test/` 下只有一个 `ui-modules.test.mjs`（`PACKAGING_TESTS` 里的 `install-src` / `install-cmd` 更是仓库里根本不存在的文件名）。于是 `发现测试文件：0 个` → `RESULT: PASS —— 0 个文件全绿`。
+   - 修复：两条来源合并发现（`test/*.test.mjs` + `scripts/test-*.mjs`，同名冲突保留 `test/` 并告警）；`parseResult` 增加第三种风格 `结果: N PASS / M FAIL`（8 个套件实际用的就是它，原来的正则只认 `N 通过, M 失败`，就算发现了也解析成 unknown）；**选中 0 个套件直接 `exit 1`** —— 零文件不算通过。
+   - 验证：`node scripts/run-tests.mjs --mode=build` → `发现测试文件：8 个，本次执行 8 个`、`断言：214 条，214 通过，0 失败`、`RESULT: PASS —— 8 个文件全绿`（anchor 37 / apply-progress 7 / bin-preflight 37 / client-bundle 24 / preset-default 37 / profile-insert 40 / subagent-control 4 / web-reclaim 28，与 HANDOFF 记录逐项一致）。另把 runner 复制到空临时目录跑一次，确认「零套件 → exit 1」的拦截真的会触发，不是恒真。
+2. **`npm run lint:ui-hooks` 从未跑通过**
+   - 根因：`eslint.config.*` 在本地和远端 tracked 文件里都不存在（`git log --all -- 'eslint.config.*'` 为空），ESLint 9 直接抛 `couldn't find an eslint.config.(js|mjs|cjs) file` 并 exit 2 —— 而它排在 `gate` 中间，等于后面的 `build-client --check` / 宿主矩阵 / 测试从来没被走到。
+   - 修复：新增 `eslint.config.mjs`（扁平配置），`src/ui/**/*.{js,jsx,ts,tsx}` 挂 `react-hooks/rules-of-hooks` = error，并挂 `@typescript-eslint/parser`（`src/ui` 有 `.ts/.tsx`，ESLint 9 默认解析器不认 `interface`，第一版就是 43 条 parsing error）。**有意不开** `exhaustive-deps`：它是 warn，而脚本带 `--max-warnings=0`，一开等于要求把 72 个 UI 模块的依赖数组全量重写，属独立重构，不在本次范围。
+   - 验证：`npm run lint:ui-hooks` → 0 error / 0 warning（真在跑规则，不是空转）。
+3. **lint 棘轮门禁没有基线文件**
+   - 根因：`scripts/lint.mjs` 是棘轮（只拦新增），基线读 `.lint-baseline.json`（`scripts/lint.mjs:252-261`，缺失时返回空表 → 全部历史违规算新增）。该文件既不在本地、也不在远端 455 个 tracked 文件里，所以**已发布的仓库自己跑 `npm run lint` 也永远红**（60 条：7 个巨型文件、48 个文件里的 no-op catch、`lib/redteam/client.js` 整份 CRLF、`tools.js.bak-guard-20261105-130039` 残留、`lib/{redteam,reverse}/index.js` 各 4 处裸失败结果）。
+   - 修复：`lib/redteam/client.js` 4423 处 CRLF → LF（290404 B，转后 CRLF 0）；`.bak-guard` 残留移出源码树；`node scripts/lint.mjs --update` 生成基线（235 文件 / version 1）。
+   - 验证：`node scripts/lint.mjs` → `扫描 235 个文件 / 结果：通过（0 违规）`。
+
+#### 产物与源码不一致（发布物是手改过的）
+- `node scripts/build-client.mjs --check` 在**重建之前**就报 `client.js 与拼装结果不一致`（首个差异：`src/ui/client-modules.ts` 第 31 行 `createCatRuntimeAdapter` vs 产物里的 `createPromptsController`）。即：11-09 那次发布之后源码又演进过，产物没重建，`gate` 的 `build-client --check` 一步本来就过不去。
+- 已重建：`15 段 → client.js（790852 字节）`；重建后 `--check` 一致，`test-client-bundle` 24 PASS。
+- 副产物：重建把过期代码里遗留的 `dsh破甲-launch-geom-v1` 等旧存储键一起带走了（见下）。
+
+#### 测试期望值更新（改测试，不改源码；理由记录在此）
+`test-client-bundle` 由 24 PASS 变 19 PASS / 5 FAIL，5 条全是**命名断言陈旧**：
+- 断言写死 `exports.name === "dsh破甲"`、locale NS `settings.dsh破甲`、槽位 id `dsh破甲-dock`、渲染树 `children.length === 5`；
+- 而源码早已系统性改名：`lib/ui/shell/10-core.js:1-3`（`name = "Xsdsh-purge-next"` / `inject = ["slots","locale"]` / `NS = "settings.Xsdsh-purge-next"`）、`lib/ui/shell/99-apply.js:7`（`id: "Xsdsh-purge-next-dock"`）、`lib/ui/shell/00-loader.js:1`（`__ModuleLoader__.load({ id: "xsdsh-purge-next" })`）、`88-dock.js` 的 data-testid 全是 `Xsdsh-purge-next-*`、`package.json` 的 `name`/`dshNextCompat.identity`/8 条 patch 装载行。
+- 改法：从 `package.json.dshNextCompat.identity` 读身份，断言改为 `identity` / `settings.${identity}` / `${identity}-dock`；入口组件数从 `=== 5` 放宽到 `>= 5 且无空节点`（`EnvAdaptSendGate` 是后来新增的第 6 个入口——加组件属合法演进，删组件才该红）。
+- **为什么这不是「为了绿而改测试」**：改名在源码里是系统性的、且是先前发布就定的方向（远端 v1.0.0/1.0.1 的 `name` 已是小写 `xsdsh-purge-next`）；测试是唯一没跟上的文件，第 5 条失败还带着实测值 `children=6`，说明它就是落在旧期望值上。
+- 验证：`结果: 24 PASS / 0 FAIL`。
+- 用户可见的 `dsh破甲` 保留不动（`package.json:4` 的 description、`lib/index.js:138/1270` 的输出文案、`lib/core.js:126` 的 identity 声明）——那是产品名，不是模块名。
+
+#### 仓库卫生（这些文件本来会被公开发布）
+- 新增忽略：`.backups/`（6 个修 asar 偏移 / 撤重复挂载时的现场快照，内含旧补丁副本）、`*.bak` / `*.bak-*` / `*.orig` / `*.rej`（含两个 `package.json.bak-bind*`，11119 B）、`package-lock.json`（本仓库历史上从不带锁文件，本次不为发版改变树的形状）。
+- 移出源码树（进已忽略的 `.backups/stray-20261130/`）：`scripts/probe-capture.txt`（710 KB）、`probe-out.txt`、`tmp-shot.png`、`tmp-shot2.png`、`tmp-crop-bl.png`、`tmp-probe-{read,strip,summary}.mjs`、`tmp-read-asar-slice.mjs`、`tmp-scan-loader.mjs`、`lib/redteam/tools.js.bak-guard-20261105-130039`。这些自 1.0.0 起就在发布物里，且只被自己引用。`scripts/probe-server.mjs` 保留（它是有文档的开发工具）。
+- 远端独有的 `dshNextCompat.renameNote` 与 `npmPublishBlocked` 回填进本地 `package.json`（合并时不能丢：它们是「为什么不发 npm」的唯一书面来源）。
+
+#### 元数据
+- `dsh.forge.source`：`local:G:\AI PGRM\DSH\plugins\Xsdsh-purge-next（…）` → `git:https://github.com/wodaimnd/xsdsh-purge-next（…）`。原值把本机绝对路径发布出去了。
+- README / README.zh-CN 顶部加**分叉声明**：本仓库是 `Xsdsh-purge-next` 1.0.2、面向 DSH NEXT 0.2.2-rc.5、**不发 npm**（npm 判上游包名 malware、账号只读）、安装走 `package.json` 的 `dsh.install`、命名规则（包名小写 / 路由大写 `/Xsdsh-purge-next/*` / 数据目录 `$DSH_HOME/Xsdsh-purge-core`）、`Node ≥22.13.0`、`engines.dsh >=0.2.2-rc.1 <0.3.0`，并声明「下文与上块冲突时以上块为准」。原先的安装段在教人 `npm i Xsdsh-purge`（那是上游）。
+
+#### 审查过但判定为误报（留证据，不改）
+- `lib/extract-asar.js:247` / `:1684` 的 `silent-catch`：是**注释**在讲历史 bug（`catch {}` 吞掉 TypeError → fd 不关 → rename EPERM → 52 个目标全败）与修复，`:1684` 旁边就是 `【B24 / t63 F2：返回失败清单，不再内部静默 catch】`，`restoreWritten()` 确实 `failed.push({ dest, error })`。
+- `lib/patches/tool.js:1785/1810/1854` 的 `silent-catch`：位于补丁 `replace` 载荷的字符串字面量内（注入宿主的 LLM 客户端代码），两处都有兜底 —— `catch (_noUndici) {}` 是可选的 undici Agent（拿不到走普通 fetch）；`catch (_nonJsonGatewayError) {}` 紧接着 `providerErrorDetail(raw)` + `providerError(raw, status, headers)` 并 `throw new LlmError(...)`，错误会冒泡。
+- 7 条 `no-ctx-effect`（`99-apply.js` / `88-dock.js` / `70-rewind.js` / `80-auth.js` / `PurgeSelect.tsx` / `clean/primitives.tsx` / `clean/RestartDialog.tsx` / `drill/DrillContent.tsx`）：宿主 `slots` 服务文档原文 —— `register` 与 `inject` 的释放都挂在**调用方 fiber** 上（「disposal through the caller's ctx.effect (fiber unload = cascade)」「The controller belongs to the caller's fiber」），再包一层 `ctx.effect` 是冗余。注意该豁免只覆盖槽位，不覆盖样式注入。
+- `slot.unknown`（`conversation.input.right`、`shell.overlay`）：实机槽位树核实两者都存在（`shell.overlay` = list/root/Frame-wide floating layer；`conversation.input.right` = list/session/Compact controls before the composer submit action），是 `guard_check_bundle` 的清单过期。
+- `icon.missing`：`cordis.patch.yml` 里没有 panellist 注册（grep `panellist|main:|sidebar` 零命中），入口是 `shell.overlay` 悬浮 dock 与 `conversation.input.right`，用不上 `icon.svg`。
+- `row.name`（`system-prompt` 行没有 `name`）：那是**配置覆盖行**（`- id: system-prompt` + `config.includeHarnessIdentity: false`），有 `name` 才是新增挂载。不为讨好检查器硬塞 `name`。
+- `storage-key-no-prefix` 5 条：重建后活代码里只剩 `xsdsh-theme` / `xsdsh-theme-mode`（都有前缀，且仅用于清理）；`rt-dock-width` / `rt-dock-geom-v1` 只在 `lib/redteam/client.js`（历史源，不参与当前拼装）与 `src/ui/features/drill/geometry.js`（**全树零 import 的死代码**）里。死代码那份顺手加了 `xsdsh-` 前缀 + 旧键迁移，但**并不存在「修好了产品里的 rt-dock 键」这回事**。
+
+#### 本轮未覆盖（明写，不当「通过」）
+- 界面实机回归：需重启 DSH NEXT 打断当前会话，本轮未做；UX 七态与可访问性 10 条未逐组件核（UI 主要在 `client.js` 构建产物里）。
+- `lib/extract-asar.js` 拆文件（2147 行）与 48 个文件的 no-op catch 清零：属独立重构，沿用既有 lint 基线。
+- 95 条补丁里 28 条零命中（8 条 `files<1`：id 28/30/31/64/65/71/76/94；20 条 `hits=0`，其中 45/46/82/83/84 是 desktop-shell 已知缺口）——结论不变，未新增覆盖。
+
 ## 4.6.12-next.2 (2026-11-09)
 
 ### 体检修复（audit 20261109-0845：阻断 1 + 卸载对称性）
